@@ -14,31 +14,31 @@ By participating, you are expected to uphold this code.
 Before creating bug reports, please check the existing issues to avoid duplicates.
 When you create a bug report, include as many details as possible:
 
-* Use the bug report template
-* Provide a clear and descriptive title
-* Describe the exact steps to reproduce the problem
-* Provide specific examples to demonstrate the steps
-* Describe the behavior you observed and what behavior you expected to see
-* Include your PandocTool version, .NET version, and operating system
+- Use the bug report template
+- Provide a clear and descriptive title
+- Describe the exact steps to reproduce the problem
+- Provide specific examples to demonstrate the steps
+- Describe the behavior you observed and what behavior you expected to see
+- Include your PandocTool version, .NET version, and operating system
 
 ### Suggesting Enhancements
 
 Enhancement suggestions are tracked as GitHub issues. When creating an enhancement suggestion:
 
-* Use the feature request template
-* Provide a clear and descriptive title
-* Provide a detailed description of the suggested enhancement
-* Explain why this enhancement would be useful
-* List any alternative solutions you've considered
+- Use the feature request template
+- Provide a clear and descriptive title
+- Provide a detailed description of the suggested enhancement
+- Explain why this enhancement would be useful
+- List any alternative solutions you've considered
 
 ### Pull Requests
 
-* Fill in the required template
-* Follow the coding style used in the project
-* Include appropriate test coverage for your changes
-* Update documentation as needed
-* Ensure all tests pass before submitting
-* Run `pwsh ./fix.ps1 -Changed` and `pwsh ./lint.ps1 -All` and fix any remaining issues
+- Fill in the required template
+- Follow the coding style used in the project
+- Include appropriate test coverage for your changes
+- Update documentation as needed
+- Ensure all tests pass before submitting
+- Run `pwsh ./fix.ps1 -Changed` and `pwsh ./lint.ps1 -All` and fix any remaining issues
 
 ## Development Guidelines
 
@@ -59,28 +59,28 @@ The project uses a build workflow that downloads Pandoc binaries and packages th
 
 The CI/CD pipeline includes:
 
-* **Quality Checks**: `lint.ps1 -All` (TextLint spelling, LintMark Markdown, and YamlLint YAML checks)
-* **Build**: Package creation on ubuntu-latest
-* **Test**: Automated testing of the package on:
-  * Windows and Linux operating systems
-  * .NET versions 8, 9, 10, and 11
-  * Verifies the packaged pandoc tool executes correctly
+- **Quality Checks**: `lint.ps1 -All` (TextLint spelling, LintMark Markdown, and YamlLint YAML checks)
+- **Build**: Package creation on ubuntu-latest
+- **Test**: Automated testing of the package on:
+  - Windows and Linux operating systems
+  - .NET versions 8, 9, 10, and 11
+  - Verifies the packaged pandoc tool executes correctly
 
 ### Coding Standards
 
-* Follow standard C# coding conventions
-* Use meaningful variable and method names
-* Add comments for complex logic
-* Keep methods focused and concise
+- Follow standard C# coding conventions
+- Use meaningful variable and method names
+- Add comments for complex logic
+- Keep methods focused and concise
 
 ### Documentation Standards
 
-* All markdown files must use absolute URLs (not relative URLs) for links
-* This is required because the README.md is distributed in the NuGet package
-* Use markdown link reference format for all links
-* Follow the Markdown rules defined in `.lintmark.yaml` (LintMark)
-* Follow the spelling rules defined in `.textlint.yaml` (TextLint)
-* Follow the YAML rules defined in `.yamllint.yaml` (YamlLint)
+- All markdown files must use absolute URLs (not relative URLs) for links
+- This is required because the README.md is distributed in the NuGet package
+- Use markdown link reference format for all links
+- Follow the Markdown rules defined in `.lintmark.yaml` (LintMark)
+- Follow the spelling rules defined in `.textlint.yaml` (TextLint)
+- Follow the YAML rules defined in `.yamllint.yaml` (YamlLint)
 
 ### Testing Your Changes
 
@@ -95,10 +95,10 @@ Before submitting a pull request:
 
 ### Commit Messages
 
-* Use clear and meaningful commit messages
-* Start with a verb in the present tense (e.g., "Add", "Fix", "Update")
-* Keep the first line under 72 characters
-* Add detailed description if needed in the commit body
+- Use clear and meaningful commit messages
+- Start with a verb in the present tense (e.g., "Add", "Fix", "Update")
+- Keep the first line under 72 characters
+- Add detailed description if needed in the commit body
 
 ### Pull Request Process
 

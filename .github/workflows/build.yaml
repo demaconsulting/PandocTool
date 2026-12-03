@@ -1,3 +1,4 @@
+---
 on:
   workflow_call:
     inputs:
@@ -13,126 +14,127 @@ on:
 
 jobs:
   build:
-  
+
     runs-on: ubuntu-latest
-    
+
     permissions:
       contents: read
-    
+
     steps:
 
-    - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-    - name: Setup dotnet
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: |
-          10.x
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.x
 
-    - name: Restore Tools
-      run: >
-        dotnet tool restore
+      - name: Restore Tools
+        run: >
+          dotnet tool restore
 
-    - name: Insert Wrapper
-      run: |
-        wget https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${{ inputs.wrapper }}/manifest.spdx.json
-        wget https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${{ inputs.wrapper }}/DotnetToolWrapper.zip
-        unzip -o DotnetToolWrapper.zip -d DotnetToolWrapper
-        cp DotnetToolWrapper/net8.0/*.* pack/tools/net8.0/any
-        cp DotnetToolWrapper/net9.0/*.* pack/tools/net9.0/any
-        cp DotnetToolWrapper/net10.0/*.* pack/tools/net10.0/any
-        cp DotnetToolWrapper/net11.0/*.* pack/tools/net11.0/any
+      - name: Insert Wrapper
+        run: "wget https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${{ inputs.wrapper \
+          }}/manifest.spdx.json\n\
+          wget https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${{ inputs.wrapper \
+          }}/DotnetToolWrapper.zip\n\
+          unzip -o DotnetToolWrapper.zip -d DotnetToolWrapper\n\
+          cp DotnetToolWrapper/net8.0/*.* pack/tools/net8.0/any\n\
+          cp DotnetToolWrapper/net9.0/*.* pack/tools/net9.0/any\n\
+          cp DotnetToolWrapper/net10.0/*.* pack/tools/net10.0/any\n\
+          cp DotnetToolWrapper/net11.0/*.* pack/tools/net11.0/any\n"
 
-    - name: Insert Pandoc win-x64
-      run: |
-        wget https://github.com/jgm/pandoc/releases/download/${{ inputs.pandoc }}/pandoc-${{ inputs.pandoc }}-windows-x86_64.zip -O pandoc-win-x64.zip
-        mkdir pandoc-win-x64
-        unzip pandoc-win-x64.zip -d pandoc-win-x64
-        mkdir pack/win-x64
-        cp pandoc-win-x64/*/* pack/win-x64
-        mkdir pack/docs
-        mv pack/win-x64/COPYING.* pack/docs
-        mv pack/win-x64/COPYRIGHT.* pack/docs
-        mv pack/win-x64/MANUAL.* pack/docs
+      - name: Insert Pandoc win-x64
+        run: "wget https://github.com/jgm/pandoc/releases/download/${{ inputs.pandoc }}/pandoc-${{ inputs.pandoc \
+          }}-windows-x86_64.zip -O pandoc-win-x64.zip\n\
+          mkdir pandoc-win-x64\n\
+          unzip pandoc-win-x64.zip -d pandoc-win-x64\n\
+          mkdir pack/win-x64\n\
+          cp pandoc-win-x64/*/* pack/win-x64\n\
+          mkdir pack/docs\n\
+          mv pack/win-x64/COPYING.* pack/docs\n\
+          mv pack/win-x64/COPYRIGHT.* pack/docs\n\
+          mv pack/win-x64/MANUAL.* pack/docs\n"
 
-    - name: Insert Pandoc linux-x64
-      run: |
-        wget https://github.com/jgm/pandoc/releases/download/${{ inputs.pandoc }}/pandoc-${{ inputs.pandoc }}-linux-amd64.tar.gz -O pandoc-linux-x64.tar.gz
-        mkdir pandoc-linux-x64
-        tar -xzvf pandoc-linux-x64.tar.gz -C pandoc-linux-x64
-        mkdir pack/linux-x64
-        cp pandoc-linux-x64/*/bin/pandoc pack/linux-x64
+      - name: Insert Pandoc linux-x64
+        run: "wget https://github.com/jgm/pandoc/releases/download/${{ inputs.pandoc }}/pandoc-${{ inputs.pandoc \
+          }}-linux-amd64.tar.gz -O pandoc-linux-x64.tar.gz\n\
+          mkdir pandoc-linux-x64\n\
+          tar -xzvf pandoc-linux-x64.tar.gz -C pandoc-linux-x64\n\
+          mkdir pack/linux-x64\n\
+          cp pandoc-linux-x64/*/bin/pandoc pack/linux-x64\n"
 
-    - name: Generate SBOM
-      run: >
-        dotnet sbom-tool generate
-        -b pack
-        -pn DemaConsulting.PandocTool
-        -pv ${{ inputs.version }}
-        -ps DemaConsulting
-        -nsb https://DemaConsulting.com/PandocTool
-        -li true
-        -pm true
+      - name: Generate SBOM
+        run: >
+          dotnet sbom-tool generate
+          -b pack
+          -pn DemaConsulting.PandocTool
+          -pv ${{ inputs.version }}
+          -ps DemaConsulting
+          -nsb https://DemaConsulting.com/PandocTool
+          -li true
+          -pm true
 
-    - name: Enhance SBOM
-      shell: bash
-      run: |
-        dotnet spdx-tool run-workflow spdx-workflow.yaml pandoc-version=${{ inputs.pandoc }}
+      - name: Enhance SBOM
+        shell: bash
+        run: |
+          dotnet spdx-tool run-workflow spdx-workflow.yaml pandoc-version=${{ inputs.pandoc }}
 
-    - name: Create Dotnet Tool
-      run: |
-        cd pack
-        dotnet pack DemaConsulting.PandocTool.csproj -p:Version=${{ inputs.version }} -o .
+      - name: Create Dotnet Tool
+        run: |
+          cd pack
+          dotnet pack DemaConsulting.PandocTool.csproj -p:Version=${{ inputs.version }} -o .
 
-    - name: Upload Artifacts
-      uses: actions/upload-artifact@v7
-      with:
-        name: build-artifacts
-        path: |
-          pack/*.nupkg
-          pack/_manifest/spdx_2.2/*.*
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-artifacts
+          path: |
+            pack/*.nupkg
+            pack/_manifest/spdx_2.2/*.*
 
   test:
     needs: build
-    
+
     permissions:
       contents: read
-    
+
     strategy:
       matrix:
         os: [ubuntu-latest, windows-latest]
         dotnet: ['8.x', '9.x', '10.x', '11.x']
-    
+
     runs-on: ${{ matrix.os }}
-    
+
     steps:
-    
-    - name: Setup dotnet
-      uses: actions/setup-dotnet@v6
-      with:
-        dotnet-version: ${{ matrix.dotnet }}
-    
-    - name: Download Artifacts
-      uses: actions/download-artifact@v8
-      with:
-        name: build-artifacts
-        path: build-artifacts
-    
-    - name: Install Pandoc Tool
-      shell: bash
-      run: |
-        dotnet tool install --global --add-source ./build-artifacts --version ${{ inputs.version }} DemaConsulting.PandocTool
-    
-    - name: Test Pandoc Version Command
-      shell: bash
-      run: |
-        echo "Testing version command..."
-        pandoc --version || { echo "✗ Version command failed"; exit 1; }
-        echo "✓ Version command succeeded"
-    
-    - name: Test Pandoc Help Command
-      shell: bash
-      run: |
-        echo "Testing help command..."
-        pandoc --help || { echo "✗ Help command failed"; exit 1; }
-        echo "✓ Help command succeeded"
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ matrix.dotnet }}
+
+      - name: Download Artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: build-artifacts
+          path: build-artifacts
+
+      - name: Install Pandoc Tool
+        shell: bash
+        run: "dotnet tool install --global --add-source ./build-artifacts --version ${{ inputs.version }} \
+          DemaConsulting.PandocTool\n"
+
+      - name: Test Pandoc Version Command
+        shell: bash
+        run: |
+          echo "Testing version command..."
+          pandoc --version || { echo "✗ Version command failed"; exit 1; }
+          echo "✓ Version command succeeded"
+
+      - name: Test Pandoc Help Command
+        shell: bash
+        run: |
+          echo "Testing help command..."
+          pandoc --help || { echo "✗ Help command failed"; exit 1; }
+          echo "✓ Help command succeeded"
