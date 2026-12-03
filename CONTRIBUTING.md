@@ -38,7 +38,7 @@ Enhancement suggestions are tracked as GitHub issues. When creating an enhanceme
 * Include appropriate test coverage for your changes
 * Update documentation as needed
 * Ensure all tests pass before submitting
-* Run spelling and markdown linting checks and fix any issues
+* Run `pwsh ./fix.ps1 -Changed` and `pwsh ./lint.ps1 -All` and fix any remaining issues
 
 ## Development Guidelines
 
@@ -59,7 +59,7 @@ The project uses a build workflow that downloads Pandoc binaries and packages th
 
 The CI/CD pipeline includes:
 
-* **Quality Checks**: Spelling and markdown linting validation
+* **Quality Checks**: `lint.ps1 -All` (TextLint spelling, LintMark Markdown, and YamlLint YAML checks)
 * **Build**: Package creation on ubuntu-latest
 * **Test**: Automated testing of the package on:
   * Windows and Linux operating systems
@@ -78,8 +78,9 @@ The CI/CD pipeline includes:
 * All markdown files must use absolute URLs (not relative URLs) for links
 * This is required because the README.md is distributed in the NuGet package
 * Use markdown link reference format for all links
-* Follow markdown linting rules defined in .markdownlint.json
-* Follow spelling rules defined in .cspell.json
+* Follow the Markdown rules defined in `.lintmark.yaml` (LintMark)
+* Follow the spelling rules defined in `.textlint.yaml` (TextLint)
+* Follow the YAML rules defined in `.yamllint.yaml` (YamlLint)
 
 ### Testing Your Changes
 
@@ -88,8 +89,8 @@ Before submitting a pull request:
 1. Build the project to ensure it compiles
 2. Run all existing tests
 3. Add tests for new functionality
-4. Run spelling checks: `npx cspell "**/*.md" "**/*.yaml" "**/*.yml" "**/*.json"`
-5. Run markdown linting: `npx markdownlint-cli "**/*.md"`
+4. Apply the auto-fixers: `pwsh ./fix.ps1 -Changed`
+5. Run the lint checks: `pwsh ./lint.ps1 -All` (spelling, Markdown, and YAML; no Node.js or Python needed)
 6. Verify that your changes work as expected
 
 ### Commit Messages
@@ -103,7 +104,7 @@ Before submitting a pull request:
 
 1. Update the README.md or other documentation with details of changes if applicable
 2. Ensure all tests pass and code follows the project's style guidelines
-3. Run quality checks (spelling and markdown linting)
+3. Run quality checks (`pwsh ./lint.ps1 -All`)
 4. The pull request will be reviewed by maintainers
 5. Address any feedback or requested changes
 6. Once approved, your pull request will be merged

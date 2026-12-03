@@ -31,32 +31,36 @@ Example: [link text][reference-id]
 
 ## Code Quality Standards
 
-### Spelling Checks
+### Lint Checks
 
-* Run spelling checks before committing: `npx cspell "**/*.md" "**/*.yaml" "**/*.yml" "**/*.json"`
-* Add new technical terms to the `.cspell.json` words list if needed
-* Ensure all markdown, YAML, and JSON files pass spelling checks
-* **Required**: All changes must pass spelling checks
+Linting uses the DEMA .NET tools from the local tool manifest (`.config/dotnet-tools.json`); no Node.js or Python
+is needed:
 
-### Markdown Linting
+* **TextLint** (spelling), configured by `.textlint.yaml`; add only genuine technical terms to its `words` list
+* **LintMark** (Markdown), configured by `.lintmark.yaml`
+* **YamlLint** (YAML, including the workflows), configured by `.yamllint.yaml`
 
-* Run markdown linting before committing: `npx markdownlint-cli "**/*.md"`
-* Follow the rules defined in `.markdownlint.json`
-* Fix any linting errors before submitting changes
-* **Required**: All changes must pass markdown linting
+The scripts require a scope; with no arguments they print usage and exit 1 (`pwsh ./lint.ps1 -Help` lists the
+switches):
+
+* `pwsh ./fix.ps1 -Changed` applies the LintMark and YamlLint auto-fixes to the changed files
+* `pwsh ./lint.ps1 -Changed` runs the checks whose inputs changed while iterating
+* `pwsh ./lint.ps1 -All` runs every check; it is the CI merge gate, and all changes must pass it
+
+`scripts/ProjectScripts.psm1` is shared verbatim across DEMA repositories: never edit it here.
 
 ## Testing Changes
 
 Before considering work complete:
 
-1. **Spelling Check**: Run `npx cspell "**/*.md" "**/*.yaml" "**/*.yml" "**/*.json"`
-2. **Markdown Linting**: Run `npx markdownlint-cli "**/*.md"`
-3. **Build Verification**: Ensure the project builds successfully (if code changes were made)
-4. **Workflow Validation**: Verify GitHub Actions workflows are valid YAML
+1. **Auto-fix**: Run `pwsh ./fix.ps1 -Changed`
+2. **Lint**: Run `pwsh ./lint.ps1 -All` (spelling, Markdown, and YAML, including the workflows)
+3. **Build Verification**: Packaging runs only in CI (see Build Process); check workflow changes on the pull request
 
 ## Project Structure
 
 * `/pack/` - Contains the NuGet package definition and tool wrappers
+* `/lint.ps1`, `/fix.ps1` - Lint checks and auto-fixers; `/scripts/` holds their shared module
 * `/.github/workflows/` - GitHub Actions workflows for build and release
 * `/README.md` - Main documentation (must use absolute URLs)
 * `/CODE_OF_CONDUCT.md` - Community code of conduct
@@ -112,21 +116,20 @@ Dependencies are managed through:
 2. Ensure changes maintain compatibility
 3. Update documentation as needed
 4. Add tests if applicable
-5. Run quality checks (spelling and markdown linting)
+5. Run quality checks: `pwsh ./lint.ps1 -All`
 
 ### Making Documentation Changes
 
 1. Edit the relevant markdown file
 2. Ensure README.md links are absolute URLs
 3. Use link reference format
-4. Run spelling checks
-5. Run markdown linting
-6. Verify formatting is correct
+4. Run `pwsh ./fix.ps1 -Changed`, then `pwsh ./lint.ps1 -All`
+5. Verify formatting is correct
 
 ## Important Notes
 
 * **README.md URLs**: Always use absolute URLs in README.md (distributed with NuGet package)
-* **Quality Checks**: Always run spelling and markdown linting checks before completing work
+* **Quality Checks**: Always run `pwsh ./lint.ps1 -All` before completing work
 * **Link Format**: Use markdown link reference format for maintainability
 * **Compatibility**: Maintain compatibility with supported .NET versions (8, 9, 10, 11)
 * **License**: Project uses GPL-2.0-or-later license
