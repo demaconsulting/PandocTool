@@ -13,6 +13,27 @@
       "commands": [
         "spdx-tool"
       ]
+    },
+    "demaconsulting.textlint.tool": {
+      "version": "0.1.0-beta.6",
+      "commands": [
+        "textlint"
+      ],
+      "rollForward": false
+    },
+    "demaconsulting.lintmark": {
+      "version": "0.1.0-beta.4",
+      "commands": [
+        "lintmark"
+      ],
+      "rollForward": false
+    },
+    "demaconsulting.yamllint.tool": {
+      "version": "0.1.0-beta.3",
+      "commands": [
+        "yamllint"
+      ],
+      "rollForward": false
     }
   }
 }

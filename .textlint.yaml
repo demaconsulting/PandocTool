@@ -1,0 +1,80 @@
+---
+# Spell-Checking with TextLint
+#
+# PURPOSE:
+# - Maintain professional documentation and code quality
+# - Catch spelling errors before publication
+# - Support consistent technical terminology usage
+# - Misspelled words should be fixed in the source
+# - NEVER add a misspelled word to the 'words' list
+# - PROPOSE only genuine technical terms/names as needed
+#
+# Run from the repository root (the pinned tool is restored by 'dotnet tool restore'):
+#   dotnet textlint
+#
+# WHERE AN EXCEPTION BELONGS:
+# - Never ours (vendored, generated, build output): 'ignorePaths'. It always wins and cannot use '!'.
+# - What is permanently in scope: 'files', with '!' excludes. Patterns apply in order and the last match wins.
+# - Ours, but skipped for a stated reason: an override with 'enabled: false' and a comment giving the reason.
+# - Different rules for some files (fixtures, test data, a folder in another dialect): an override with settings.
+#
+# OVERRIDES (examples; add real entries under 'overrides:' at the end of this file):
+# - List settings ('words', 'ignoreWords', 'flagWords', 'ignoreRegExpList', 'patterns') add to the top-level
+#   values; single values ('language', 'minWordLength', 'ignoreRandomStrings', 'minRandomLength', 'enabled')
+#   replace them. Matching entries apply in the order written, so put general entries first.
+# - An 'enabled: false' entry must not hold other settings.
+#
+# overrides:
+#  # Test fixtures contain ticket numbers that are not words
+#   - filename: test/**/Fixtures/**
+#     ignoreRegExpList:
+#       - /\bticket-\d+\b/
+#  # Skipped: the sample transcripts are captured from a third-party service in another language
+#   - filename: docs/samples/transcripts/**
+#     enabled: false
+
+version: "0.2"
+language: en
+
+# The files to spell-check
+files:
+  - "**/*.{md,yaml,yml,json,cs,cpp,hpp,h,txt}"
+# Also check hidden paths such as .github/ and .*.yaml
+enableGlobDot: true
+
+# Project-specific technical terms and tool names
+words:
+  - Dema
+  - demaconsulting
+  - dotnettool
+  - Farlane
+  - lintmark
+  - ncipollo
+  - NOASSERTION
+  - nsb
+  - pandoctool
+  - sbom
+  - spdx
+  - thirdparty
+  - venv
+  - xzvf
+
+# Exclude common build artifacts, dependencies, and vendored third-party code
+ignorePaths:
+  - "**/.git/**"
+  - "**/node_modules/**"
+  - "**/.venv/**"
+  - "**/thirdparty/**"
+  - "**/third-party/**"
+  - "**/3rd-party/**"
+  - "**/generated/**"
+  - "**/AGENT_REPORT_*.md"
+  - "**/.agent-logs/**"
+  - "**/bin/**"
+  - "**/obj/**"
+  # Pandoc binaries, documents, and SBOM files inserted into pack/ by the CI build
+  - "pack/docs/**"
+  - "pack/win-x64/**"
+  - "pack/linux-x64/**"
+  - "pack/_manifest/**"
+  - "**/*.nupkg"

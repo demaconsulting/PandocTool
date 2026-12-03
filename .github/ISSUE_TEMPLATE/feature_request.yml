@@ -1,3 +1,4 @@
+---
 name: ✨ Feature Request
 description: Suggest a new feature or enhancement for PandocTool
 title: "[Feature]: "
@@ -5,8 +6,8 @@ labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
-      value: |
-        Thanks for suggesting a new feature! Please provide as much detail as possible to help us understand your request.
+      value: "Thanks for suggesting a new feature! Please provide as much detail as possible to help us understand \
+        your request.\n"
 
   - type: textarea
     id: description
