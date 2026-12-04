@@ -9,20 +9,20 @@
       ]
     },
     "demaconsulting.spdxtool": {
-      "version": "2.10.1",
+      "version": "3.0.0-beta.3",
       "commands": [
         "spdx-tool"
       ]
     },
     "demaconsulting.textlint.tool": {
-      "version": "0.1.0-beta.6",
+      "version": "0.1.0-beta.7",
       "commands": [
         "textlint"
       ],
       "rollForward": false
     },
     "demaconsulting.lintmark": {
-      "version": "0.1.0-beta.4",
+      "version": "0.1.0-beta.5",
       "commands": [
         "lintmark"
       ],
