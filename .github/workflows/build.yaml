@@ -35,42 +35,52 @@ jobs:
           dotnet tool restore
 
       - name: Insert Wrapper
-        run: "wget https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${{ inputs.wrapper \
-          }}/manifest.spdx.json\n\
-          wget https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${{ inputs.wrapper \
-          }}/DotnetToolWrapper.zip\n\
-          unzip -o DotnetToolWrapper.zip -d DotnetToolWrapper\n\
-          cp DotnetToolWrapper/net8.0/*.* pack/tools/net8.0/any\n\
-          cp DotnetToolWrapper/net9.0/*.* pack/tools/net9.0/any\n\
-          cp DotnetToolWrapper/net10.0/*.* pack/tools/net10.0/any\n\
-          cp DotnetToolWrapper/net11.0/*.* pack/tools/net11.0/any\n"
+        env:
+          WRAPPER: ${{ inputs.wrapper }}
+        run: |
+          WRAPPER_URL="https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${WRAPPER}"
+          wget "${WRAPPER_URL}/manifest.spdx.json"
+          wget "${WRAPPER_URL}/DotnetToolWrapper.zip"
+          unzip -o DotnetToolWrapper.zip -d DotnetToolWrapper
+          cp DotnetToolWrapper/net8.0/*.* pack/tools/net8.0/any
+          cp DotnetToolWrapper/net9.0/*.* pack/tools/net9.0/any
+          cp DotnetToolWrapper/net10.0/*.* pack/tools/net10.0/any
+          cp DotnetToolWrapper/net11.0/*.* pack/tools/net11.0/any
 
       - name: Insert Pandoc win-x64
-        run: "wget https://github.com/jgm/pandoc/releases/download/${{ inputs.pandoc }}/pandoc-${{ inputs.pandoc \
-          }}-windows-x86_64.zip -O pandoc-win-x64.zip\n\
-          mkdir pandoc-win-x64\n\
-          unzip pandoc-win-x64.zip -d pandoc-win-x64\n\
-          mkdir pack/win-x64\n\
-          cp pandoc-win-x64/*/* pack/win-x64\n\
-          mkdir pack/docs\n\
-          mv pack/win-x64/COPYING.* pack/docs\n\
-          mv pack/win-x64/COPYRIGHT.* pack/docs\n\
-          mv pack/win-x64/MANUAL.* pack/docs\n"
+        env:
+          PANDOC: ${{ inputs.pandoc }}
+        run: |
+          PANDOC_URL="https://github.com/jgm/pandoc/releases/download/${PANDOC}"
+          wget "${PANDOC_URL}/pandoc-${PANDOC}-windows-x86_64.zip" -O pandoc-win-x64.zip
+          mkdir pandoc-win-x64
+          unzip pandoc-win-x64.zip -d pandoc-win-x64
+          mkdir pack/win-x64
+          cp pandoc-win-x64/*/* pack/win-x64
+          mkdir pack/docs
+          mv pack/win-x64/COPYING.* pack/docs
+          mv pack/win-x64/COPYRIGHT.* pack/docs
+          mv pack/win-x64/MANUAL.* pack/docs
 
       - name: Insert Pandoc linux-x64
-        run: "wget https://github.com/jgm/pandoc/releases/download/${{ inputs.pandoc }}/pandoc-${{ inputs.pandoc \
-          }}-linux-amd64.tar.gz -O pandoc-linux-x64.tar.gz\n\
-          mkdir pandoc-linux-x64\n\
-          tar -xzvf pandoc-linux-x64.tar.gz -C pandoc-linux-x64\n\
-          mkdir pack/linux-x64\n\
-          cp pandoc-linux-x64/*/bin/pandoc pack/linux-x64\n"
+        env:
+          PANDOC: ${{ inputs.pandoc }}
+        run: |
+          PANDOC_URL="https://github.com/jgm/pandoc/releases/download/${PANDOC}"
+          wget "${PANDOC_URL}/pandoc-${PANDOC}-linux-amd64.tar.gz" -O pandoc-linux-x64.tar.gz
+          mkdir pandoc-linux-x64
+          tar -xzvf pandoc-linux-x64.tar.gz -C pandoc-linux-x64
+          mkdir pack/linux-x64
+          cp pandoc-linux-x64/*/bin/pandoc pack/linux-x64
 
       - name: Generate SBOM
+        env:
+          VERSION: ${{ inputs.version }}
         run: >
           dotnet sbom-tool generate
           -b pack
           -pn DemaConsulting.PandocTool
-          -pv ${{ inputs.version }}
+          -pv "$VERSION"
           -ps DemaConsulting
           -nsb https://DemaConsulting.com/PandocTool
           -li true
@@ -78,13 +88,17 @@ jobs:
 
       - name: Enhance SBOM
         shell: bash
+        env:
+          PANDOC: ${{ inputs.pandoc }}
         run: |
-          dotnet spdx-tool run-workflow spdx-workflow.yaml pandoc-version=${{ inputs.pandoc }}
+          dotnet spdx-tool run-workflow spdx-workflow.yaml "pandoc-version=$PANDOC"
 
       - name: Create Dotnet Tool
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           cd pack
-          dotnet pack DemaConsulting.PandocTool.csproj -p:Version=${{ inputs.version }} -o .
+          dotnet pack DemaConsulting.PandocTool.csproj "-p:Version=$VERSION" -o .
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v7
@@ -120,10 +134,37 @@ jobs:
           name: build-artifacts
           path: build-artifacts
 
+      # The install uses a temporary nuget.config whose only source is the downloaded artifact (<clear/> removes
+      # nuget.org and every other configured feed), so it can only install the package this run built.
+      # On Windows, RUNNER_TEMP and GITHUB_WORKSPACE are Windows paths: they are converted to forward slashes
+      # (cygpath -m) for the NuGet configuration file and source.
+      # textlint:ignore configfile (the 'dotnet tool install' option name)
       - name: Install Pandoc Tool
         shell: bash
-        run: "dotnet tool install --global --add-source ./build-artifacts --version ${{ inputs.version }} \
-          DemaConsulting.PandocTool\n"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          TEMP_DIR="${RUNNER_TEMP}"
+          PACKAGES="${GITHUB_WORKSPACE}/build-artifacts"
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            TEMP_DIR="$(cygpath -m "${RUNNER_TEMP}")"
+            PACKAGES="$(cygpath -m "${GITHUB_WORKSPACE}/build-artifacts")"
+          fi
+          NUGET_CONFIG="${TEMP_DIR}/pandoctool-nuget.config"
+          cat > "${NUGET_CONFIG}" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="pandoctool-artifact" value="${PACKAGES}" />
+            </packageSources>
+          </configuration>
+          EOF
+          echo "Installing package version ${VERSION} from: ${PACKAGES} (only source)"
+          dotnet tool install --global \
+            --configfile "${NUGET_CONFIG}" \
+            --version "${VERSION}" \
+            DemaConsulting.PandocTool
 
       - name: Test Pandoc Version Command
         shell: bash
