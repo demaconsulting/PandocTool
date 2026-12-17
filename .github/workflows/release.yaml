@@ -70,6 +70,7 @@ jobs:
           artifacts: "build-artifacts/*.nupkg,build-artifacts/_manifest/spdx_2.2/*.*"
           generateReleaseNotes: true
           tag: ${{ github.event.inputs.version }}
+          prerelease: ${{ contains(github.event.inputs.version, '-') }}
 
       - name: NuGet login
         if: ${{ inputs.publish == 'publish' }}
