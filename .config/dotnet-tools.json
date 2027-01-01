@@ -9,27 +9,27 @@
       ]
     },
     "demaconsulting.spdxtool": {
-      "version": "3.0.0",
+      "version": "3.1.1",
       "commands": [
         "spdx-tool"
       ]
     },
     "demaconsulting.textlint.tool": {
-      "version": "0.1.1",
+      "version": "0.2.1",
       "commands": [
         "textlint"
       ],
       "rollForward": false
     },
     "demaconsulting.lintmark": {
-      "version": "0.1.2",
+      "version": "0.2.0",
       "commands": [
         "lintmark"
       ],
       "rollForward": false
     },
     "demaconsulting.yamllint.tool": {
-      "version": "0.1.2",
+      "version": "0.2.0",
       "commands": [
         "yamllint"
       ],
