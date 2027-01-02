@@ -9,7 +9,7 @@
 ## About
 
 PandocTool is a repackaging of the [Pandoc][pandoc-home] Universal Document Converter as a
-[.NET tool][dotnet-tools-docs].
+[.NET tool][dotnet-tools-docs]. Pandoc is developed in its [upstream repository][pandoc-repo].
 
 Pandoc is already available in numerous formats for [installation][pandoc-install].
 Packaging it as a .NET tool allows for multiple versions to be installed and cached on a system
@@ -55,6 +55,7 @@ This project is licensed under the GPL-2.0-or-later license. See the [LICENSE][l
 [license-badge]: https://img.shields.io/github/license/demaconsulting/PandocTool?style=plastic
 [repo-link]: https://github.com/demaconsulting/PandocTool
 [pandoc-home]: https://pandoc.org/
+[pandoc-repo]: https://github.com/jgm/pandoc
 [pandoc-install]: https://pandoc.org/installing.html
 [dotnet-tools-docs]: https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools
 [dotnet-manifest-docs]: https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools#install-a-local-tool
