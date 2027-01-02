@@ -1,0 +1,154 @@
+---
+schema: sbommark-decoration/1
+# The SBOM facts of the Pandoc that DemaConsulting.PandocTool repackages. Nothing here is typed per release:
+# - pandoc-version is an input of the build (the release that it downloaded),
+# - the hashes of the archives are read from the downloaded archives (sha512-file),
+# - the versions of GHC and of the Pandoc packages, and the title of the embedded citation style, come from
+#   Get-PandocFacts.ps1, which reads the binaries; the probe jobs ran them natively (.versionmark.yaml),
+# - the .NET SDK version comes from the capture of the build job,
+# - the copyright and the license text come from docs/COPYRIGHT.txt and docs/COPYING.rtf in the package.
+# What stays here is what does not change with a release: names, suppliers, licenses and the shape of the tree.
+# Get-PandocFacts.ps1 also writes a second decoration, which adds what the binaries link (the Haskell packages, the
+# libraries of GHC and the C libraries) to the archive components below, which it names by their package URL.
+# Pandoc's license is GPL-2.0-or-later: COPYRIGHT.txt releases it under "the GPL, version 2 or later", and COPYING.rtf
+# is the GPL v2 text.
+components:
+  # The upstream program, with the files that are not platform specific.
+  - id: pandoc
+    name: Pandoc
+    version: ${pandoc-version}
+    kind: application
+    supplier: {person: John MacFarlane, url: "https://pandoc.org/"}
+    manufacturer: {person: John MacFarlane, url: "https://pandoc.org/"}
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later
+    license-text-file: docs/COPYING.rtf
+    copyright-file: docs/COPYRIGHT.txt
+    copyright-pattern: "^Copyright \\(C\\) .*John MacFarlane"
+    description: >-
+      Universal markup converter, built from the packages pandoc and pandoc-cli ${pandoc-version}, pandoc-lua-engine
+      ${pandoc-lua-engine-version} and pandoc-server ${pandoc-server-version}.
+    homepage: "https://pandoc.org/"
+    download: "https://github.com/jgm/pandoc/releases/tag/${pandoc-version}"
+    source: "https://github.com/jgm/pandoc"
+    purl: pkg:github/jgm/pandoc@${pandoc-version}
+    dependencies-complete: true
+    files: ["docs/COPYING.rtf", "docs/COPYRIGHT.txt", "docs/MANUAL.html"]
+
+  # One component per platform: the upstream archive that the binary came from, with the binary as its file. The
+  # generated decoration adds what each binary links.
+  - id: pandoc-win-x64
+    name: Pandoc windows-x86_64
+    version: ${pandoc-version}
+    kind: archive
+    supplier: {person: John MacFarlane, url: "https://pandoc.org/"}
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later
+    copyright-file: docs/COPYRIGHT.txt
+    copyright-pattern: "^Copyright \\(C\\) .*John MacFarlane"
+    filename: pandoc-${pandoc-version}-windows-x86_64.zip
+    hashes: {sha512-file: ../pandoc-win-x64.zip}
+    download:
+      "https://github.com/jgm/pandoc/releases/download/${pandoc-version}/pandoc-${pandoc-version}-windows-x86_64.zip"
+    purl: pkg:github/jgm/pandoc@${pandoc-version}?arch=x86_64&os=windows
+    description: >-
+      Built with GHC ${ghc-version-win}. Also loads Windows system libraries (the Universal C Runtime, kernel32,
+      ws2_32 and others), which the package does not ship, and the compiler runtime of its toolchain is not listed.
+    dependencies-complete: false
+    files: ["win-x64/pandoc.exe"]
+  - id: pandoc-linux-x64
+    name: Pandoc linux-amd64
+    version: ${pandoc-version}
+    kind: archive
+    supplier: {person: John MacFarlane, url: "https://pandoc.org/"}
+    license: GPL-2.0-or-later
+    concluded-license: GPL-2.0-or-later
+    copyright-file: docs/COPYRIGHT.txt
+    copyright-pattern: "^Copyright \\(C\\) .*John MacFarlane"
+    filename: pandoc-${pandoc-version}-linux-amd64.tar.gz
+    hashes: {sha512-file: ../pandoc-linux-x64.tar.gz}
+    download:
+      "https://github.com/jgm/pandoc/releases/download/${pandoc-version}/pandoc-${pandoc-version}-linux-amd64.tar.gz"
+    purl: pkg:github/jgm/pandoc@${pandoc-version}?arch=x86_64&os=linux
+    description: >-
+      A statically linked executable, built with GHC ${ghc-version-linux} on Alpine Linux. The compiler runtime of its
+      toolchain is not listed.
+    dependencies-complete: false
+    files: ["linux-x64/pandoc"]
+
+  # Data of the Pandoc tree that the binaries embed under other licenses than Pandoc's (COPYRIGHT.txt).
+  - id: pandoc-templates
+    name: Pandoc templates
+    version: ${pandoc-version}
+    kind: data
+    supplier: {person: John MacFarlane, url: "https://pandoc.org/"}
+    manufacturer: {person: John MacFarlane, url: "https://pandoc.org/"}
+    license: GPL-2.0-or-later OR BSD-3-Clause
+    concluded-license: GPL-2.0-or-later OR BSD-3-Clause
+    copyright-file: docs/COPYRIGHT.txt
+    copyright-pattern: "^Copyright \\(c\\) 2014--\\d{4}, John MacFarlane"
+    description: The templates in data/templates of Pandoc ${pandoc-version}, dual-licensed as COPYRIGHT.txt states.
+    purl: pkg:github/jgm/pandoc@${pandoc-version}#data/templates
+    linkage: embedded-source
+    dependencies-complete: true
+  - id: dzslides
+    name: dzslides
+    version: ${pandoc-version}
+    kind: library
+    supplier: {person: Paul Rouget, url: "https://github.com/paulrouget/dzslides"}
+    license: WTFPL
+    concluded-license: WTFPL
+    description: >-
+      The JavaScript and CSS of Paul Rouget's dzslides template, in data/dzslides of Pandoc ${pandoc-version}.
+    source: "https://github.com/paulrouget/dzslides"
+    purl: pkg:github/jgm/pandoc@${pandoc-version}#data/dzslides
+    linkage: embedded-source
+    dependencies-complete: true
+  - id: default-csl
+    name: default.csl
+    version: ${pandoc-version}
+    kind: data
+    supplier: {organization: Citation Style Language, url: "https://citationstyles.org/"}
+    manufacturer: {organization: Citation Style Language, url: "https://citationstyles.org/"}
+    license: CC-BY-SA-3.0
+    concluded-license: CC-BY-SA-3.0
+    description: >-
+      The citation style "${default-csl-title}" in data/default.csl of Pandoc ${pandoc-version}, its default style.
+    source: "https://github.com/citation-style-language/styles"
+    purl: pkg:github/jgm/pandoc@${pandoc-version}#data/default.csl
+    linkage: embedded-source
+    dependencies-complete: true
+
+  # The toolchain that packed the package.
+  - id: dotnet-sdk
+    name: .NET SDK
+    version: ${dotnet}
+    kind: application
+    supplier: {organization: Microsoft Corporation, url: "https://dotnet.microsoft.com/"}
+    license: MIT
+    concluded-license: MIT
+    purl: pkg:generic/dotnet-sdk@${dotnet}
+    dependencies-complete: true
+
+relationships:
+  - from: subject
+    type: contains
+    to: pandoc
+    comment: "Pandoc ${pandoc-version} embedded into DemaConsulting.PandocTool"
+  - {from: pandoc, type: contains, to: pandoc-win-x64, comment: "Windows x86_64 binary of Pandoc ${pandoc-version}"}
+  - {from: pandoc, type: contains, to: pandoc-linux-x64, comment: "Linux amd64 binary of Pandoc ${pandoc-version}"}
+  - {from: pandoc, type: contains, to: pandoc-templates}
+  - {from: pandoc-templates, type: contains, to: dzslides}
+  - {from: pandoc, type: contains, to: default-csl}
+  - from: subject
+    type: depends-on
+    scope: build
+    to: dotnet-sdk
+    comment: ".NET SDK ${dotnet} used to package DemaConsulting.PandocTool"
+overrides:
+  # The wrapper comes from its own SBOM (SbomMarkInputSbom, role contained), which lists the files of its zip
+  # (net8.0/...), not of this package (tools/<tfm>/any/...), so claim the payload files here. Concluded licenses are
+  # not merged from an input SBOM, so state it.
+  - match: {name: DotnetToolWrapper}
+    files: ["tools/*/any/DemaConsulting.DotnetToolWrapper.*"]
+    concluded-license: MIT

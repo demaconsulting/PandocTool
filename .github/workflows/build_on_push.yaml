@@ -33,6 +33,6 @@ jobs:
     needs: quality-checks
     uses: ./.github/workflows/build.yaml
     with:
-      wrapper: 1.4.0
-      pandoc: 3.8.3
+      wrapper: 2.0.0
+      pandoc: 3.15
       version: 0.0.0-run.${{ github.run_number }}

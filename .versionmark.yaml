@@ -1,0 +1,35 @@
+---
+# VersionMark configuration: the facts of the packaged Pandoc that only running it can tell, and the tools of the
+# build. The captures feed the checks of the build job and Get-PandocFacts.ps1 (pack/pandoc.decoration.yaml).
+#
+# The probe jobs of .github/workflows/build.yaml unpack the upstream Pandoc archive of their platform into probe/
+# and capture the pandoc-*-win or the pandoc-*-linux tools from 'pandoc --version':
+#   pandoc 3.15
+#   Features: +server +lua
+#   Scripting engine: Lua 5.4
+# and from 'pandoc +RTS --info', which the GHC runtime system answers:
+#   ,("GHC version", "9.10.3")
+# The names end in the platform because the captures of both platforms feed one build, and the two binaries are
+# built apart. The build job captures the dotnet tool.
+tools:
+  pandoc-win:
+    command-win: probe\pandoc.exe --version
+    regex: '(?m)^pandoc (?<version>\d+(\.\d+)*)\s*$'
+  pandoc-lua-win:
+    command-win: probe\pandoc.exe --version
+    regex: 'Scripting engine: Lua (?<version>\d+\.\d+)'
+  pandoc-ghc-win:
+    command-win: probe\pandoc.exe +RTS --info
+    regex: '"GHC version", "(?<version>\d+(\.\d+)+)"'
+  pandoc-linux:
+    command-linux: probe/pandoc --version
+    regex: '(?m)^pandoc (?<version>\d+(\.\d+)*)\s*$'
+  pandoc-lua-linux:
+    command-linux: probe/pandoc --version
+    regex: 'Scripting engine: Lua (?<version>\d+\.\d+)'
+  pandoc-ghc-linux:
+    command-linux: probe/pandoc +RTS --info
+    regex: '"GHC version", "(?<version>\d+(\.\d+)+)"'
+  dotnet:
+    command: dotnet --version
+    regex: '(?<version>\d+\.\d+\.\d+)'

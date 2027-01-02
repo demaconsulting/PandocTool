@@ -59,7 +59,9 @@ Before considering work complete:
 
 ## Project Structure
 
-- `/pack/` - Contains the NuGet package definition and tool wrappers
+- `/pack/` - Contains the NuGet package definition, the tool wrappers, the SBOM decoration (`pandoc.decoration.yaml`),
+  and the harvest script (`Get-PandocFacts.ps1`)
+- `/.versionmark.yaml` - The VersionMark tools that the probe and build jobs capture
 - `/lint.ps1`, `/fix.ps1` - Lint checks and auto-fixers; `/scripts/` holds their shared module
 - `/.github/workflows/` - GitHub Actions workflows for build and release
 - `/README.md` - Main documentation (must use absolute URLs)
@@ -70,14 +72,21 @@ Before considering work complete:
 
 ## Build Process
 
-The project uses GitHub Actions to:
+The project uses GitHub Actions (`.github/workflows/build.yaml`) to:
 
-1. Download the DotnetToolWrapper from releases
-2. Download Pandoc binaries for Windows (x64) and Linux (x64)
-3. Package everything as a dotnet tool
-4. Generate SBOM (Software Bill of Materials)
-5. Create a NuGet package
-6. Test the package on Windows and Linux with .NET 8, 9, 10, and 11
+1. Probe: run the upstream Pandoc natively on Windows and Linux, and capture with VersionMark (`.versionmark.yaml`)
+   its version, the Lua version of its scripting engine, and the GHC version of its runtime system
+2. Download the DotnetToolWrapper and its SBOM (`DotnetToolWrapper.spdx.json`) from its release
+3. Download the Pandoc archives for Windows (x64) and Linux (x64)
+4. Harvest what the binaries link with `pack/Get-PandocFacts.ps1`: the Haskell packages (with their licenses from
+   Hackage), the libraries of GHC, and the C libraries, into variables and a second SbomMark decoration
+5. Create the NuGet package; the SbomMark MSBuild extension embeds the CycloneDX and SPDX SBOMs and the third-party
+   notices, from `pack/pandoc.decoration.yaml`, the generated decoration, and the wrapper SBOM
+6. Verify and check the SBOMs (`sbommark verify` and `check --profile ntia-2021`), and extract the release sidecars
+7. Test the package on Windows and Linux with .NET 8, 9, 10, and 11
+
+Nothing in the SBOM is typed per release: versions, hashes, copyrights and license texts are read from the
+downloaded files, the probe captures, Hackage, and the GHC source. A harvest that no longer matches fails the build.
 
 Local builds are not typically performed; the CI/CD pipeline handles packaging.
 
@@ -85,8 +94,10 @@ Local builds are not typically performed; the CI/CD pipeline handles packaging.
 
 The build workflow includes automated testing:
 
-- **Build Job**: Runs on ubuntu-latest to create the NuGet package
-- **Test Job**: Matrix tests the package on:
+- **Probe Job**: Runs the upstream Pandoc on windows-latest and ubuntu-latest and captures its versions
+- **Build Job**: Runs on ubuntu-latest; checks the captures, creates the NuGet package with its SBOMs, and checks
+  them
+- **Test Job**: Matrix tests the exact package that the build job created on:
   - Operating Systems: Windows and Linux
   - .NET Versions: 8, 9, 10, and 11
   - Tests verify the packaged pandoc tool executes correctly by running `pandoc --version` and `pandoc --help`

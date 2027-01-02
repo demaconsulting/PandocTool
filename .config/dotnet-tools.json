@@ -2,17 +2,19 @@
   "version": 1,
   "isRoot": true,
   "tools": {
-    "microsoft.sbom.dotnettool": {
-      "version": "4.1.13",
+    "demaconsulting.sbommark.tool": {
+      "version": "0.4.0",
       "commands": [
-        "sbom-tool"
-      ]
+        "sbommark"
+      ],
+      "rollForward": false
     },
-    "demaconsulting.spdxtool": {
-      "version": "3.1.1",
+    "demaconsulting.versionmark": {
+      "version": "2.1.2",
       "commands": [
-        "spdx-tool"
-      ]
+        "versionmark"
+      ],
+      "rollForward": false
     },
     "demaconsulting.textlint.tool": {
       "version": "0.2.1",
