@@ -26,8 +26,8 @@ components:
     copyright-file: docs/COPYRIGHT.txt
     copyright-pattern: "^Copyright \\(C\\) .*John MacFarlane"
     description: >-
-      Universal markup converter, built from the packages pandoc and pandoc-cli ${pandoc-version}, pandoc-lua-engine
-      ${pandoc-lua-engine-version} and pandoc-server ${pandoc-server-version}.
+      Universal markup converter, built from the packages pandoc ${pandoc-version}, pandoc-cli ${pandoc-cli-version},
+      pandoc-lua-engine ${pandoc-lua-engine-version} and pandoc-server ${pandoc-server-version}.
     homepage: "https://pandoc.org/"
     download: "https://github.com/jgm/pandoc/releases/tag/${pandoc-version}"
     source: "https://github.com/jgm/pandoc"

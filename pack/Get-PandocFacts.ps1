@@ -398,7 +398,10 @@ foreach ($platform in $platforms.Keys) {
     }
     $info.Packages = $packages
 }
-foreach ($name in 'pandoc-lua-engine', 'pandoc-server') { $pandocFacts["$name-version"] = $pandocUnits[$name] }
+# pandoc-cli builds the executable; only a binary that keeps the strings of its executable unit names it (the Linux
+# binary is stripped), so at least one binary must
+if (-not $pandocUnits.ContainsKey('pandoc-cli')) { throw 'Neither binary has a unit of pandoc-cli' }
+foreach ($name in 'pandoc-cli', 'pandoc-lua-engine', 'pandoc-server') { $pandocFacts["$name-version"] = $pandocUnits[$name] }
 
 # --- GHC: the runtime system and the wired-in libraries, of the GHC that the binary states ---
 
