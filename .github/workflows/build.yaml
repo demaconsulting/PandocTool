@@ -175,7 +175,8 @@ jobs:
           cp pandoc-linux-x64/*/bin/pandoc pack/linux-x64
 
       # Reads what the binaries link (the Haskell packages, the libraries of GHC and the C libraries) into a second
-      # decoration; the probed Lua version must be the one that the binaries carry.
+      # decoration; the probed Lua version must be the one that the binaries carry. The versions of libffi, of the GMP
+      # and the MinGW-w64 runtime of Windows come from the GHC source archive and Windows bindist (downloaded to ghc/).
       - name: Harvest Linked Libraries
         shell: bash
         env:
@@ -190,7 +191,8 @@ jobs:
             -GhcVersionWindows "$(jq -r '.Versions["pandoc-ghc-win"]' "$WIN")" \
             -GhcVersionLinux "$(jq -r '.Versions["pandoc-ghc-linux"]' "$LINUX")" \
             -Facts captures/pandoc-facts.json \
-            -Decoration captures/pandoc-binaries.decoration.json
+            -Decoration captures/pandoc-binaries.decoration.json \
+            -WorkFolder ghc
           for CAPTURE in windows:win linux:linux; do
             FILE="captures/versionmark-probe-${CAPTURE%%:*}.json"
             PROBED="$(jq -r --arg name "pandoc-lua-${CAPTURE##*:}" '.Versions[$name]' "$FILE")"

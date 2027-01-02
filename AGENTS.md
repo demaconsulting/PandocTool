@@ -79,7 +79,8 @@ The project uses GitHub Actions (`.github/workflows/build.yaml`) to:
 2. Download the DotnetToolWrapper and its SBOM (`DotnetToolWrapper.spdx.json`) from its release
 3. Download the Pandoc archives for Windows (x64) and Linux (x64)
 4. Harvest what the binaries link with `pack/Get-PandocFacts.ps1`: the Haskell packages (with their licenses from
-   Hackage), the libraries of GHC, and the C libraries, into variables and a second SbomMark decoration
+   Hackage), the libraries of GHC, and the C libraries (the versions of libffi, and of the GMP and MinGW-w64 runtime
+   of Windows, from the GHC source archive and Windows bindist), into variables and a second SbomMark decoration
 5. Create the NuGet package; the SbomMark MSBuild extension embeds the CycloneDX and SPDX SBOMs and the third-party
    notices, from `pack/pandoc.decoration.yaml`, the generated decoration, and the wrapper SBOM
 6. Verify and check the SBOMs (`sbommark verify` and `check --profile ntia-2021`), and extract the release sidecars
