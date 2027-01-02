@@ -47,14 +47,18 @@ words:
   - Dema
   - demaconsulting
   - dotnettool
+  - dzslides
   - Farlane
+  - Hackage
   - lintmark
   - ncipollo
-  - NOASSERTION
-  - nsb
   - pandoctool
+  - Rouget
   - sbom
+  - sbommark
+  - skylighting
   - spdx
+  - texmath
   - thirdparty
   - venv
   - xzvf
@@ -76,5 +80,5 @@ ignorePaths:
   - "pack/docs/**"
   - "pack/win-x64/**"
   - "pack/linux-x64/**"
-  - "pack/_manifest/**"
+  - "pack/sbom/**"
   - "**/*.nupkg"

@@ -4,4 +4,25 @@
         <NuspecFile>DemaConsulting.PandocTool.nuspec</NuspecFile>
         <NuspecProperties>version=$(Version)</NuspecProperties>
     </PropertyGroup>
+
+    <!--
+        SBOM: SbomMark embeds a CycloneDX and an SPDX SBOM when the package is packed. The build
+        (.github/workflows/build.yaml) passes PandocVersion, and downloads or generates the files that the
+        decorations, the variable files and the wrapper SBOM name (Get-PandocFacts.ps1 writes
+        ../captures/pandoc-facts.json and ../captures/pandoc-binaries.decoration.json); packaging runs only in CI.
+    -->
+    <PropertyGroup>
+        <SbomMarkSupplier>DemaConsulting</SbomMarkSupplier>
+        <SbomMarkNamespaceBaseUri>https://DemaConsulting.com/PandocTool</SbomMarkNamespaceBaseUri>
+        <SbomMarkEmbedNotices>true</SbomMarkEmbedNotices>
+        <SbomMarkConformance>ntia-2021</SbomMarkConformance>
+        <SbomMarkDecorationFile>pandoc.decoration.yaml;../captures/pandoc-binaries.decoration.json</SbomMarkDecorationFile>
+        <SbomMarkDecorationVariables>pandoc-version=$(PandocVersion)</SbomMarkDecorationVariables>
+        <SbomMarkVariableFile>../captures/pandoc-facts.json;../captures/versionmark-build.json</SbomMarkVariableFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.4.0" PrivateAssets="all" />
+        <SbomMarkInputSbom Include="../DotnetToolWrapper.spdx.json" Role="contained" />
+    </ItemGroup>
 </Project>

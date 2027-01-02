@@ -11,9 +11,11 @@ updates:
         patterns:
           - "*"
 
-  # NuGet updates
+  # NuGet updates (the tool manifest, and the SbomMark MSBuild extension of the pack project)
   - package-ecosystem: "nuget"
-    directory: "/"
+    directories:
+      - "/"
+      - "/pack"
     schedule:
       interval: "weekly"
     groups:

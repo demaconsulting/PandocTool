@@ -5,16 +5,17 @@ on:
   workflow_dispatch:
     inputs:
       wrapper:
-        description: 'Wrapper version (1.4.0)'
+        description: 'DotnetToolWrapper version (2.0.0 or later: earlier releases publish no SbomMark SBOM)'
         required: true
-        default: '1.4.0'
+        default: '2.0.0'
         type: string
       pandoc:
-        description: 'Pandoc version (3.8.3)'
+        description: 'Pandoc version'
         required: true
+        default: '3.15'
         type: string
       version:
-        description: 'Release version (3.8.3)'
+        description: 'Release version (for example 3.15.0)'
         required: true
         type: string
       publish:
@@ -67,7 +68,7 @@ jobs:
         if: ${{ inputs.publish == 'release' || inputs.publish == 'publish' }}
         uses: ncipollo/release-action@v1
         with:
-          artifacts: "build-artifacts/*.nupkg,build-artifacts/_manifest/spdx_2.2/*.*"
+          artifacts: "build-artifacts/*.nupkg,build-artifacts/sbom/*.json"
           generateReleaseNotes: true
           tag: ${{ github.event.inputs.version }}
           prerelease: ${{ contains(github.event.inputs.version, '-') }}
@@ -81,8 +82,11 @@ jobs:
 
       - name: Publish to Nuget
         if: ${{ inputs.publish == 'publish' }}
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: >
           dotnet nuget push
           build-artifacts/*.nupkg
           --source "https://api.nuget.org/v3/index.json"
-          --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}"
+          --api-key "$NUGET_API_KEY"
+          --skip-duplicate

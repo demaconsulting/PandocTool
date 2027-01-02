@@ -13,13 +13,23 @@ on:
         type: string
 
 jobs:
-  build:
-
-    runs-on: ubuntu-latest
-
+  # Runs the upstream Pandoc natively on each platform and captures what only running it can tell (its version, the
+  # Lua version of its scripting engine and the GHC version of its runtime system; see .versionmark.yaml) for the
+  # SBOM of the package.
+  probe:
+    name: Probe Pandoc (${{ matrix.platform }})
     permissions:
       contents: read
-
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            suffix: win
+          - os: ubuntu-latest
+            platform: linux
+            suffix: linux
     steps:
 
       - uses: actions/checkout@v7
@@ -34,12 +44,99 @@ jobs:
         run: >
           dotnet tool restore
 
+      - name: Unpack Pandoc (windows)
+        if: ${{ matrix.platform == 'windows' }}
+        shell: pwsh
+        env:
+          PANDOC: ${{ inputs.pandoc }}
+        run: |
+          $url = "https://github.com/jgm/pandoc/releases/download/$env:PANDOC"
+          Invoke-WebRequest "$url/pandoc-$env:PANDOC-windows-x86_64.zip" -OutFile pandoc.zip
+          Expand-Archive pandoc.zip -DestinationPath pandoc
+          New-Item -ItemType Directory probe | Out-Null
+          Copy-Item pandoc/*/pandoc.exe probe
+
+      - name: Unpack Pandoc (linux)
+        if: ${{ matrix.platform == 'linux' }}
+        shell: bash
+        env:
+          PANDOC: ${{ inputs.pandoc }}
+        run: |
+          PANDOC_URL="https://github.com/jgm/pandoc/releases/download/${PANDOC}"
+          wget -q "${PANDOC_URL}/pandoc-${PANDOC}-linux-amd64.tar.gz" -O pandoc.tar.gz
+          mkdir pandoc probe
+          tar -xzf pandoc.tar.gz -C pandoc
+          cp pandoc/*/bin/pandoc probe
+
+      - name: Capture Pandoc Versions
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          dotnet versionmark --capture --job-id "probe-${PLATFORM}" \
+            --output "captures/versionmark-probe-${PLATFORM}.json" \
+            -- "pandoc-${SUFFIX}" "pandoc-lua-${SUFFIX}" "pandoc-ghc-${SUFFIX}"
+
+      - name: Upload Captures
+        uses: actions/upload-artifact@v7
+        with:
+          name: probe-${{ matrix.platform }}
+          path: captures/*.json
+
+  build:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    needs: probe
+    steps:
+
+      - uses: actions/checkout@v7
+
+      - name: Setup dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.x
+
+      - name: Restore Tools
+        run: >
+          dotnet tool restore
+
+      - name: Download Captures
+        uses: actions/download-artifact@v8
+        with:
+          pattern: probe-*
+          merge-multiple: true
+          path: captures
+
+      # Both platforms must report the requested release.
+      - name: Check Captures
+        shell: bash
+        env:
+          PANDOC: ${{ inputs.pandoc }}
+        run: |
+          WIN=captures/versionmark-probe-windows.json
+          LINUX=captures/versionmark-probe-linux.json
+          get() { jq -r --arg name "$2" '.Versions[$name] // "(missing)"' "$1"; }
+          FAILED=0
+          check() {
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1: '$2' differs from '$3'"
+              FAILED=1
+            fi
+          }
+          check "Windows pandoc version" "$(get "$WIN" pandoc-win)" "$PANDOC"
+          check "Linux pandoc version" "$(get "$LINUX" pandoc-linux)" "$PANDOC"
+          exit $FAILED
+
       - name: Insert Wrapper
+        shell: bash
         env:
           WRAPPER: ${{ inputs.wrapper }}
         run: |
           WRAPPER_URL="https://github.com/demaconsulting/DotnetToolWrapper/releases/download/${WRAPPER}"
-          wget "${WRAPPER_URL}/manifest.spdx.json"
+          wget "${WRAPPER_URL}/DotnetToolWrapper.spdx.json"
           wget "${WRAPPER_URL}/DotnetToolWrapper.zip"
           unzip -o DotnetToolWrapper.zip -d DotnetToolWrapper
           cp DotnetToolWrapper/net8.0/*.* pack/tools/net8.0/any
@@ -47,7 +144,10 @@ jobs:
           cp DotnetToolWrapper/net10.0/*.* pack/tools/net10.0/any
           cp DotnetToolWrapper/net11.0/*.* pack/tools/net11.0/any
 
+      # The license text and the copyright of the SBOM come from docs/COPYING.rtf and docs/COPYRIGHT.txt
+      # (pack/pandoc.decoration.yaml).
       - name: Insert Pandoc win-x64
+        shell: bash
         env:
           PANDOC: ${{ inputs.pandoc }}
         run: |
@@ -63,6 +163,7 @@ jobs:
           mv pack/win-x64/MANUAL.* pack/docs
 
       - name: Insert Pandoc linux-x64
+        shell: bash
         env:
           PANDOC: ${{ inputs.pandoc }}
         run: |
@@ -73,32 +174,66 @@ jobs:
           mkdir pack/linux-x64
           cp pandoc-linux-x64/*/bin/pandoc pack/linux-x64
 
-      - name: Generate SBOM
-        env:
-          VERSION: ${{ inputs.version }}
-        run: >
-          dotnet sbom-tool generate
-          -b pack
-          -pn DemaConsulting.PandocTool
-          -pv "$VERSION"
-          -ps DemaConsulting
-          -nsb https://DemaConsulting.com/PandocTool
-          -li true
-          -pm true
+      # Reads what the binaries link (the Haskell packages, the libraries of GHC and the C libraries) into a second
+      # decoration; the probed Lua version must be the one that the binaries carry.
 
-      - name: Enhance SBOM
+      - name: Harvest Linked Libraries
         shell: bash
         env:
           PANDOC: ${{ inputs.pandoc }}
         run: |
-          dotnet spdx-tool run-workflow spdx-workflow.yaml "pandoc-version=$PANDOC"
+          WIN=captures/versionmark-probe-windows.json
+          LINUX=captures/versionmark-probe-linux.json
+          pwsh -NoProfile -File pack/Get-PandocFacts.ps1 \
+            -WindowsBinary pack/win-x64/pandoc.exe \
+            -LinuxBinary pack/linux-x64/pandoc \
+            -PandocVersion "$PANDOC" \
+            -GhcVersionWindows "$(jq -r '.Versions["pandoc-ghc-win"]' "$WIN")" \
+            -GhcVersionLinux "$(jq -r '.Versions["pandoc-ghc-linux"]' "$LINUX")" \
+            -Facts captures/pandoc-facts.json \
+            -Decoration captures/pandoc-binaries.decoration.json
+          for CAPTURE in windows:win linux:linux; do
+            FILE="captures/versionmark-probe-${CAPTURE%%:*}.json"
+            PROBED="$(jq -r --arg name "pandoc-lua-${CAPTURE##*:}" '.Versions[$name]' "$FILE")"
+            LUA="$(jq -r --arg name "lua-version-${CAPTURE##*:}" '.[$name]' captures/pandoc-facts.json)"
+            if [ "${LUA%.*}" != "$PROBED" ]; then
+              echo "::error::The ${CAPTURE%%:*} build reports Lua ${PROBED}, its binary carries Lua ${LUA}"
+              exit 1
+            fi
+          done
+
+      - name: Capture Build Tools
+        run: >
+          dotnet versionmark --capture --job-id build --output captures/versionmark-build.json -- dotnet
 
       - name: Create Dotnet Tool
+        shell: bash
         env:
+          PANDOC: ${{ inputs.pandoc }}
           VERSION: ${{ inputs.version }}
         run: |
           cd pack
-          dotnet pack DemaConsulting.PandocTool.csproj "-p:Version=$VERSION" -o .
+          dotnet pack DemaConsulting.PandocTool.csproj \
+            -p:Version="$VERSION" \
+            -p:PandocVersion="$PANDOC" \
+            -o .
+
+      # 'check' of a package reads its embedded CycloneDX SBOM; the release sidecars are checked in both formats.
+      # 'check' applies only the waivers that it is given, so it reads those of the generated decoration (the NTIA
+      # version rule, for the C libraries whose version the binaries do not record).
+      - name: Check SBOM
+        shell: bash
+        env:
+          PANDOC: ${{ inputs.pandoc }}
+        run: |
+          WAIVERS=(--decoration captures/pandoc-binaries.decoration.json --variable "pandoc-version=$PANDOC")
+          dotnet sbommark verify pack/*.nupkg
+          dotnet sbommark check pack/*.nupkg --profile ntia-2021 "${WAIVERS[@]}"
+          dotnet sbommark extract pack/*.nupkg --output pack/sbom --format all
+          for SBOM in pack/sbom/*.json; do
+            dotnet sbommark verify pack/*.nupkg --sbom "$SBOM"
+            dotnet sbommark check "$SBOM" --profile ntia-2021 "${WAIVERS[@]}"
+          done
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v7
@@ -106,7 +241,7 @@ jobs:
           name: build-artifacts
           path: |
             pack/*.nupkg
-            pack/_manifest/spdx_2.2/*.*
+            pack/sbom/*.json
 
   test:
     needs: build
