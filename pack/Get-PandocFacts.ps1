@@ -467,7 +467,12 @@ $ghcComponents = @{}
 foreach ($platform in $platforms.Keys) {
     $info = $platforms[$platform]
     $ghc = $info.Ghc
-    if ($ghc -notmatch '^(?<major>\d+)\.(?<minor>\d{1,2})\.(?<patch>\d)$') { throw "Unexpected GHC version '$ghc'" }
+    # ghc-internal.cabal.in takes its version from @ProjectVersionForLib@, which m4/fp_setup_project_version.m4 of GHC
+    # defines for a one-digit patch level only (a two-digit one sets ProjectVersionInt instead), so another version
+    # fails here rather than guessing; the Windows bindist check below confirms the versions derived here.
+    if ($ghc -notmatch '^(?<major>\d+)\.(?<minor>\d{1,2})\.(?<patch>\d)$') {
+        throw "GHC '$ghc' is not major.minor.patch with a one-digit patch level, for which GHC defines the ghc-internal version"
+    }
     $forLib = '{0}.{1:D2}0{2}' -f $Matches.major, [int]$Matches.minor, $Matches.patch
 
     # ghc-boot-th has the version of GHC: the second source of the GHC version, so it is required
@@ -636,6 +641,13 @@ foreach ($platform in $platforms.Keys) {
     $missing = @($bootUnits | Where-Object { $_ -notin $confs })
     if ($bootUnits.Count -eq 0 -or $missing.Count -gt 0) {
         throw "The windows binary has GHC library units that the GHC $ghc bindist does not have: $($missing -join ', ')"
+    }
+
+    # The versions of the wired-in libraries, derived from the GHC source at its tag, are those of the bindist
+    foreach ($package in @($platforms[$platform].Packages.Values | Where-Object { $_.ContainsKey('Tag') -and $_.Name -ne 'rts' })) {
+        if (-not @($confs | Where-Object { $_ -match "^$([regex]::Escape($package.Name))-$([regex]::Escape($package.Version))-[0-9a-f]{4}$" })) {
+            throw "The GHC $ghc bindist has no $($package.Name) $($package.Version), which its source tag gives"
+        }
     }
 
     # libffi: the RTS links the bundled libffi (Cffi), whose ffi.h names its version
