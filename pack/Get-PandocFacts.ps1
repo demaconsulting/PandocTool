@@ -365,12 +365,11 @@ foreach ($platform in $platforms.Keys) {
     if ($ghc -notmatch '^(?<major>\d+)\.(?<minor>\d{1,2})\.(?<patch>\d)$') { throw "Unexpected GHC version '$ghc'" }
     $forLib = '{0}.{1:D2}0{2}' -f $Matches.major, [int]$Matches.minor, $Matches.patch
 
-    # ghc-boot-th has the version of GHC
-    foreach ($key in $info.Packages.Keys) {
-        $package = $info.Packages[$key]
-        if ($package.Name -eq 'ghc-boot-th' -and $package.Version -ne $ghc) {
-            throw "The $platform binary has ghc-boot-th $($package.Version), but runs on the runtime of GHC $ghc"
-        }
+    # ghc-boot-th has the version of GHC: the second source of the GHC version, so it is required
+    $bootTh = @($info.Packages.Values | Where-Object { $_.Name -eq 'ghc-boot-th' })
+    if ($bootTh.Count -ne 1 -or $bootTh[0].Version -ne $ghc) {
+        throw "The $platform binary runs on the runtime of GHC $ghc, but has ghc-boot-th " +
+        "$(($bootTh | ForEach-Object { $_.Version }) -join ', ')"
     }
 
     $tag = "ghc-$ghc-release"
