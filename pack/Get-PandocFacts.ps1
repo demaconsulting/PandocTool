@@ -402,6 +402,9 @@ foreach ($platform in $platforms.Keys) {
 
 # The packages with full names, with the number of their units: the library and its sublibraries. Windows also
 # shortens the unit id of a sublibrary to name-version-hash, so a package has one shortened unit for each of them.
+# Only the platform with full names shows which units are sublibraries (name-version-l-library-hash), so the count
+# comes from there: a sublibrary that one platform builds and the other does not makes the counts differ and fails the
+# script for a review, rather than being guessed.
 $fullPackages = @{}
 foreach ($platform in $platforms.Keys) {
     foreach ($key in $platforms[$platform].Units.Keys) {
