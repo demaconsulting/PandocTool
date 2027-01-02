@@ -188,13 +188,19 @@ function Get-Match([string] $Platform, [string] $Text, [string] $Pattern) {
     return $groups
 }
 
-# A text from the network, with retries
+# A text from the network, with retries of failed requests and broken connections
 function Get-Text([string] $Uri, [switch] $AllowMissing) {
     for ($attempt = 1; ; $attempt++) {
-        $response = Invoke-WebRequest -Uri $Uri -SkipHttpErrorCheck -UseBasicParsing
-        if ($response.StatusCode -eq 200) { return [string]$response.Content }
-        if ($response.StatusCode -eq 404 -and $AllowMissing) { return $null }
-        if ($attempt -ge 4) { throw "GET $Uri failed with status $($response.StatusCode)" }
+        try {
+            $response = Invoke-WebRequest -Uri $Uri -SkipHttpErrorCheck -UseBasicParsing
+            if ($response.StatusCode -eq 200) { return [string]$response.Content }
+            if ($response.StatusCode -eq 404 -and $AllowMissing) { return $null }
+            $failure = "status $($response.StatusCode)"
+        } catch {
+            $failure = $_.Exception.Message
+        }
+        if ($attempt -ge 4) { throw "GET $Uri failed: $failure" }
+        Write-Host "GET $Uri failed ($failure); retrying"
         Start-Sleep -Seconds (5 * $attempt)
     }
 }
