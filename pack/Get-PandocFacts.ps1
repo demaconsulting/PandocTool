@@ -276,6 +276,10 @@ $unitPattern = [regex]::new(
     '\x00(?<name>[0-9]*[A-Za-z][A-Za-z0-9]*(?:-[0-9]*[A-Za-z][A-Za-z0-9]*)*(?:-?_)?)' +
     '-(?<version>[0-9]+(?:\.[0-9]+)*_?)-(?<id>[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{4}|inplace)(?=[\x00:-])',
     'Compiled, CultureInvariant')
+$subLibraryPattern = [regex]::new(
+    '\x00(?<name>[0-9]*[A-Za-z][A-Za-z0-9]*(?:-[0-9]*[A-Za-z][A-Za-z0-9]*)*)-(?<version>[0-9]+(?:\.[0-9]+)*)' +
+    '-l-(?<library>[A-Za-z0-9-]+?)-(?:[0-9a-f]{64}|[0-9a-f]{40})(?=[\x00:])',
+    'Compiled, CultureInvariant')
 $wiredInPattern = [regex]::new(
     '\x00(?<name>' + (($wiredIn.Keys | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')(?=[\x00:])',
     'Compiled, CultureInvariant')
@@ -295,6 +299,17 @@ foreach ($platform in $platforms.Keys) {
         [void]$units[$key].Add($match.Groups['id'].Value)
     }
     $info.Units = $units
+
+    # Sublibraries: name|version -> the names of its sublibraries (name-version-l-library-hash)
+    $subLibraries = @{}
+    foreach ($match in $subLibraryPattern.Matches($text)) {
+        $key = "$($match.Groups['name'].Value)|$($match.Groups['version'].Value)"
+        if (-not $subLibraries.ContainsKey($key)) { $subLibraries[$key] = [System.Collections.Generic.HashSet[string]]::new() }
+        [void]$subLibraries[$key].Add($match.Groups['library'].Value)
+        if (-not $units.ContainsKey($key)) { $units[$key] = [System.Collections.Generic.HashSet[string]]::new() }
+        [void]$units[$key].Add("l-$($match.Groups['library'].Value)")
+    }
+    $info.SubLibraries = $subLibraries
     $info.WiredIn = @($wiredInPattern.Matches($text) | ForEach-Object { $_.Groups['name'].Value } | Sort-Object -Unique)
     foreach ($name in $requiredWiredIn) {
         if ($name -notin $info.WiredIn) { throw "The $platform binary has no unit of the wired-in library $name" }
@@ -304,12 +319,19 @@ foreach ($platform in $platforms.Keys) {
 
 # --- The Pandoc packages, and the shortened names of Windows ---
 
+# The packages with full names, with the number of their units: the library and its sublibraries. Windows also
+# shortens the unit id of a sublibrary to name-version-hash, so a package has one shortened unit for each of them.
 $fullPackages = @{}
 foreach ($platform in $platforms.Keys) {
     foreach ($key in $platforms[$platform].Units.Keys) {
         $name, $version = $key -split '\|'
         if (-not $name.EndsWith('_') -and -not $version.EndsWith('_') -and $name -notin $pandocPackages) {
-            $fullPackages[$key] = @{ Name = $name; Version = $version }
+            if (-not $fullPackages.ContainsKey($key)) {
+                $fullPackages[$key] = @{ Name = $name; Version = $version; SubLibraries = [System.Collections.Generic.HashSet[string]]::new() }
+            }
+            if ($platforms[$platform].SubLibraries.ContainsKey($key)) {
+                $fullPackages[$key].SubLibraries.UnionWith($platforms[$platform].SubLibraries[$key])
+            }
         }
     }
 }
@@ -337,12 +359,14 @@ foreach ($platform in $platforms.Keys) {
             continue
         }
 
-        # A shortened unit id: the full packages that shorten to it
+        # A shortened unit id: the full packages that shorten to it, which must account for each distinct unit (the
+        # library and the sublibraries of each)
         $candidates = @($fullPackages.Values | Where-Object {
                 (Get-Shortened $_.Name 14) -ceq $name -and (Get-Shortened $_.Version 8) -ceq $version -and
                 ($_.Name -ne $name -or $_.Version -ne $version)
             })
-        if ($candidates.Count -eq 0 -or ($candidates.Count -gt 1 -and $candidates.Count -ne $ids.Count)) {
+        $expected = ($candidates | ForEach-Object { 1 + $_.SubLibraries.Count } | Measure-Object -Sum).Sum
+        if ($candidates.Count -eq 0 -or $ids.Count -ne $expected) {
             throw "The $platform binary has $($ids.Count) unit(s) $name-$version, which the full names " +
             "$(($candidates | ForEach-Object { "$($_.Name)-$($_.Version)" }) -join ', ') do not explain"
         }
