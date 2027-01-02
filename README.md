@@ -9,7 +9,8 @@
 ## About
 
 PandocTool is a repackaging of the [Pandoc][pandoc-home] Universal Document Converter as a
-[.NET tool][dotnet-tools-docs]. Pandoc is developed in its [upstream repository][pandoc-repo].
+[.NET tool][dotnet-tools-docs]. It contains the unmodified release binaries of the [Pandoc repository][pandoc-repo],
+where the source code of Pandoc is available.
 
 Pandoc is already available in numerous formats for [installation][pandoc-install].
 Packaging it as a .NET tool allows for multiple versions to be installed and cached on a system

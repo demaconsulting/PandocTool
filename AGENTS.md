@@ -18,6 +18,18 @@ allowing multiple versions to be installed and managed via dotnet tool manifests
 - **Requirement**: All links in README.md must be absolute URLs (e.g., `https://github.com/...`)
 - **Format**: Use markdown link reference format for all links
 - **Validation**: Verify all links are absolute before committing changes
+- **Upstream**: The README must link the upstream [Pandoc repository][pandoc-repo], which is the reference for the
+  source code of the packaged binaries
+
+### License Policy
+
+- The package license (the nuspec `<license>` and the README) is the license of the bundled tool: Pandoc's
+  GPL-2.0-or-later. It is not a union of the licenses of everything Pandoc links (for example the GPL-2.0-only
+  skylighting library).
+- The SBOM records every bundled component with its own license, including exceptions and reviewed conclusions (for
+  example texmath, which declares GPL-2.0-only and is concluded GPL-2.0-or-later).
+- DEMA Consulting redistributes the unmodified upstream release and makes no source offer of its own: the upstream
+  repository linked from the README is the reference for the source.
 
 ### Link Reference Format
 
@@ -155,6 +167,7 @@ Dependencies are managed through:
 
 [pandoc]: https://pandoc.org/
 [pandoc-docs]: https://pandoc.org/
+[pandoc-repo]: https://github.com/jgm/pandoc
 [dotnet-tools]: https://learn.microsoft.com/en-us/dotnet/core/tools/global-tools
 [github-actions]: https://docs.github.com/en/actions
 [markdown-guide]: https://www.markdownguide.org/

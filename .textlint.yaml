@@ -57,7 +57,9 @@ words:
   - Rouget
   - sbom
   - sbommark
+  - skylighting
   - spdx
+  - texmath
   - thirdparty
   - venv
   - xzvf
