@@ -30,6 +30,9 @@ allowing multiple versions to be installed and managed via dotnet tool manifests
   example texmath, which declares GPL-2.0-only and is concluded GPL-2.0-or-later).
 - DEMA Consulting redistributes the unmodified upstream release and makes no source offer of its own: the upstream
   repository linked from the README is the reference for the source.
+- Trust what upstream states; record what it doesn't state as a gap (`dependencies-complete: false`, or a waiver
+  with its reason); don't deduce it. For example, the binaries state no version of GMP, libffi, musl or the
+  MinGW-w64 runtime, so those components have none and carry a recorded waiver of the NTIA version rule.
 
 ### Link Reference Format
 
@@ -91,15 +94,15 @@ The project uses GitHub Actions (`.github/workflows/build.yaml`) to:
 2. Download the DotnetToolWrapper and its SBOM (`DotnetToolWrapper.spdx.json`) from its release
 3. Download the Pandoc archives for Windows (x64) and Linux (x64)
 4. Harvest what the binaries link with `pack/Get-PandocFacts.ps1`: the Haskell packages (with their licenses from
-   Hackage), the libraries of GHC, and the C libraries (the versions of libffi, and of the GMP and MinGW-w64 runtime
-   of Windows, from the GHC source archive and Windows bindist), into variables and a second SbomMark decoration
+   Hackage), the runtime and wired-in libraries of GHC, and the C libraries, into variables and a second SbomMark
+   decoration
 5. Create the NuGet package; the SbomMark MSBuild extension embeds the CycloneDX and SPDX SBOMs and the third-party
    notices, from `pack/pandoc.decoration.yaml`, the generated decoration, and the wrapper SBOM
 6. Verify and check the SBOMs (`sbommark verify` and `check --profile ntia-2021`), and extract the release sidecars
 7. Test the package on Windows and Linux with .NET 8, 9, 10, and 11
 
 Nothing in the SBOM is typed per release: versions, hashes, copyrights and license texts are read from the
-downloaded files, the probe captures, Hackage, and the GHC source. A harvest that no longer matches fails the build.
+downloaded files, the probe captures, and Hackage. A harvest that no longer matches fails the build.
 
 Local builds are not typically performed; the CI/CD pipeline handles packaging.
 

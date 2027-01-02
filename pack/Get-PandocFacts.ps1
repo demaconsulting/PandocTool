@@ -14,27 +14,17 @@
     'pandoc-3.15-inplace'), which the binary keeps as a string. The Haskell packages are those unit ids:
     - the packages of the cabal store of the Pandoc build, whose license, copyright and maintainer come from their
       .cabal file on Hackage at that version;
-    - the libraries that ship with GHC (the same, from Hackage), and the wired-in libraries (base, ghc-prim, ...) and
-      the runtime system, whose unit ids carry no version: their versions and facts come from the GHC source at the
-      release tag of the GHC version that the probe jobs read from 'pandoc +RTS --info'.
+    - the libraries that ship with GHC and state their version ('text-2.1.3-6dfe'), the same way;
+    - the wired-in libraries (base, ghc-prim, ...) and the runtime system, whose unit ids state no version: one
+      component for the runtime and the wired-in libraries of the GHC that the binary states, with the GHC version
+      that 'pandoc +RTS --info' reports in the probe jobs, which the ghc-boot-th unit of the binary must confirm.
     On Windows, cabal shortens the names of the store to 14 characters and their versions to 8 ('ansi-terminal_'),
     so a shortened name is matched with the full names of the other binary; a name that no full name explains fails.
 
-    The C libraries are found by text that only their code carries; the versions of Lua and zlib come from their
-    version strings. GMP, libffi and the C runtimes record no version in the binaries, so their versions come from
-    what built them, with cross-checks against the binaries:
-    - libffi: GHC builds its RTS with the libffi of libffi-tarballs in its source archive (configure defaults to it).
-      On Windows, the official bindist (verified by its SHA-256) must link it (Cffi in the rts package) and carry its
-      ffi.h; on Linux, the binary must carry the /proc maps format of the tramp.c of that libffi, which Alpine's
-      libffi does not have.
-    - GMP and the MinGW-w64 runtime of Windows: GHC builds GMP in tree on Windows, so the bindist's ghc-gmp.h has its
-      version, which must be the one of gmp-tarballs in the source archive. The runtime is the crt package that the
-      GHC source pins (mk/get-win32-tarballs.py): its libmingwex.a must be the bindist's, and the clang that built it
-      must be the one that the debug information of pandoc.exe names. The binary must have been linked with this
-      bindist: each GHC library unit of pandoc.exe (text-2.1.3-6dfe, ...) must be in its package database.
-    - Linux links GMP and musl from the Alpine image of its build, which Pandoc does not pin, so these two have no
-      version, with a recorded waiver of the NTIA version rule.
-
+    The C libraries are found by text that only their code carries; the versions of Lua and zlib come from the
+    version strings that the binaries carry. The binaries state no version of GMP, libffi, musl or the MinGW-w64
+    runtime, so those components have none, with a recorded waiver of the NTIA version rule: what upstream does not
+    state is recorded as a gap, not deduced.
     Everything is required: a binary that no longer has the expected form, an unknown license and a failed download
     fail the script, so a Pandoc update that changes what it links is noticed instead of producing a stale SBOM.
 
@@ -59,9 +49,6 @@
 .PARAMETER Decoration
     The decoration file (JSON) to write.
 
-.PARAMETER WorkFolder
-    A folder for the GHC downloads (the source archive, the Windows bindist and its toolchain package). It needs tar
-    with xz and zstd, as on Linux.
 #>
 param(
     [Parameter(Mandatory)] [string] $WindowsBinary,
@@ -70,8 +57,7 @@ param(
     [Parameter(Mandatory)] [string] $GhcVersionWindows,
     [Parameter(Mandatory)] [string] $GhcVersionLinux,
     [Parameter(Mandatory)] [string] $Facts,
-    [Parameter(Mandatory)] [string] $Decoration,
-    [Parameter(Mandatory)] [string] $WorkFolder
+    [Parameter(Mandatory)] [string] $Decoration
 )
 
 $ErrorActionPreference = 'Stop'
@@ -94,14 +80,8 @@ $platforms = [ordered]@{
 # The packages of the Pandoc repository, which are Pandoc itself (pack/pandoc.decoration.yaml)
 $pandocPackages = 'pandoc', 'pandoc-cli', 'pandoc-lua-engine', 'pandoc-server'
 
-# The wired-in libraries of GHC, whose unit ids carry no version, with their .cabal file in the GHC source
-$wiredIn = [ordered]@{
-    'base'             = 'libraries/base/base.cabal'
-    'ghc-prim'         = 'libraries/ghc-prim/ghc-prim.cabal'
-    'ghc-internal'     = 'libraries/ghc-internal/ghc-internal.cabal'
-    'ghc-bignum'       = 'libraries/ghc-bignum/ghc-bignum.cabal'
-    'template-haskell' = 'libraries/template-haskell/template-haskell.cabal'
-}
+# The wired-in libraries of GHC, whose unit ids state no version
+$wiredIn = 'base', 'ghc-prim', 'ghc-internal', 'ghc-bignum', 'template-haskell'
 $requiredWiredIn = 'base', 'ghc-prim', 'ghc-internal', 'ghc-bignum'
 
 # Legacy cabal license names, mapped as Cabal maps them (Distribution.License.licenseToSPDX)
@@ -140,8 +120,8 @@ $reviewedLicenses = @{
     }
 }
 
-# The C libraries that the binaries link statically, each found by text that only its code carries. Their versions
-# come from what built them (see the description of the script), or are unknown; Lua and zlib follow apart.
+# The C libraries that the binaries link statically, each found by text that only its code carries. The binaries do
+# not state their versions; Lua and zlib, which do, follow apart.
 $cLibraries = @(
     @{
         Id          = 'gmp'
@@ -151,7 +131,6 @@ $cLibraries = @(
         Homepage    = 'https://gmplib.org/'
         Purl        = 'pkg:generic/gmp'
         Evidence    = @{ windows = 'GNU MP: Cannot allocate memory'; linux = 'GNU MP: Cannot allocate memory' }
-        Cpe         = 'cpe:2.3:a:gmplib:gmp:{0}:*:*:*:*:*:*:*'
         Description = 'The GMP backend of ghc-bignum (the integer-gmp library) links GMP statically.'
     },
     @{
@@ -162,7 +141,6 @@ $cLibraries = @(
         Homepage    = 'https://sourceware.org/libffi/'
         Purl        = 'pkg:generic/libffi'
         Evidence    = @{ windows = "`0ffi_call_win64`0"; linux = "`0LIBFFI_TMPDIR`0" }
-        Cpe         = 'cpe:2.3:a:libffi_project:libffi:{0}:*:*:*:*:*:*:*'
         Description = 'The GHC runtime system links libffi statically.'
     },
     @{
@@ -173,8 +151,7 @@ $cLibraries = @(
         Homepage    = 'https://musl.libc.org/'
         Purl        = 'pkg:generic/musl'
         Evidence    = @{ linux = "`0MUSL_LOCPATH`0" }
-        Cpe         = 'cpe:2.3:a:musl-libc:musl:{0}:*:*:*:*:*:*:*'
-        Description = 'The C library of the Alpine Linux build, linked statically.'
+        Description = 'The C library of the Linux binary, linked statically.'
     },
     @{
         Id          = 'mingw-w64-runtime'
@@ -202,7 +179,7 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY EXPRESSED O
         Homepage    = 'https://www.mingw-w64.org/'
         Purl        = 'pkg:generic/mingw-w64-runtime'
         Evidence    = @{ windows = 'mingw-w64-crt' }
-        Description = 'The C runtime startup code and libraries of the MinGW-w64 toolchain of GHC, linked statically. Parts of the runtime carry further notices (COPYING.MinGW-w64-runtime.txt of the mingw-w64 sources).'
+        Description = 'The C runtime startup code and libraries of the MinGW-w64 toolchain, linked statically. Parts of the runtime carry further notices (COPYING.MinGW-w64-runtime.txt of the mingw-w64 sources).'
     }
 )
 
@@ -221,7 +198,7 @@ function Get-Match([string] $Platform, [string] $Text, [string] $Pattern) {
 }
 
 # A text from the network, with retries of failed requests and broken connections
-function Get-Text([string] $Uri, [switch] $AllowMissing) {
+function Get-Text([string] $Uri) {
     for ($attempt = 1; ; $attempt++) {
         try {
             $response = Invoke-WebRequest -Uri $Uri -SkipHttpErrorCheck -UseBasicParsing
@@ -229,7 +206,6 @@ function Get-Text([string] $Uri, [switch] $AllowMissing) {
                 if ($response.Content -is [byte[]]) { return [System.Text.Encoding]::UTF8.GetString($response.Content) }
                 return [string]$response.Content
             }
-            if ($response.StatusCode -eq 404 -and $AllowMissing) { return $null }
             $failure = "status $($response.StatusCode)"
         } catch {
             $failure = $_.Exception.Message
@@ -238,46 +214,6 @@ function Get-Text([string] $Uri, [switch] $AllowMissing) {
         Write-Host "GET $Uri failed ($failure); retrying"
         Start-Sleep -Seconds (5 * $attempt)
     }
-}
-
-# A file from the network, with retries of failed requests and broken connections
-function Get-File([string] $Uri, [string] $Path) {
-    for ($attempt = 1; ; $attempt++) {
-        try {
-            Invoke-WebRequest -Uri $Uri -OutFile $Path -UseBasicParsing
-            return
-        } catch {
-            if ($attempt -ge 4) { throw "GET $Uri failed: $($_.Exception.Message)" }
-            Write-Host "GET $Uri failed ($($_.Exception.Message)); retrying"
-            Start-Sleep -Seconds (5 * $attempt)
-        }
-    }
-}
-
-# A downloaded file, which must have the SHA-256 that a SHA256SUMS file of its publisher gives for its name
-function Get-VerifiedFile([string] $BaseUri, [string] $Sums, [string] $Name, [string] $Path) {
-    $line = @($Sums -split "`r?`n" | Where-Object { $_ -match "^(?<hash>[0-9a-fA-F]{64})\s+\*?(\./)?$([regex]::Escape($Name))$" })
-    if ($line.Count -ne 1) { throw "$BaseUri/SHA256SUMS has $($line.Count) entries for $Name" }
-    $expected = ($line[0] -split '\s+')[0].ToLowerInvariant()
-    if ((Test-Path -LiteralPath $Path) -and (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() -eq $expected) { return }
-    Get-File "$BaseUri/$Name" $Path
-    $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actual -ne $expected) { throw "$Name has the SHA-256 $actual, not $expected" }
-}
-
-# The output lines of tar, which must succeed
-function Invoke-Tar([string[]] $Arguments) {
-    $output = & tar @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "tar $($Arguments -join ' ') failed with exit code $LASTEXITCODE" }
-    return $output
-}
-
-# The one value of a named group that a pattern matches in a list of lines
-function Get-Single([string[]] $Lines, [string] $Pattern, [string] $What) {
-    $values = @($Lines | ForEach-Object { [regex]::Match($_, $Pattern) } | Where-Object Success |
-            ForEach-Object { $_.Groups['value'].Value } | Sort-Object -Unique)
-    if ($values.Count -ne 1) { throw "Expected one $What, found $($values.Count): $($values -join ', ')" }
-    return $values[0]
 }
 
 # The top-level fields of a .cabal file (lower-case names, continuation lines joined with new lines), and the
@@ -362,7 +298,7 @@ $subLibraryPattern = [regex]::new(
     '-l-(?<library>[A-Za-z0-9-]+?)-(?:[0-9a-f]{64}|[0-9a-f]{40})(?=[\x00:])',
     'Compiled, CultureInvariant')
 $wiredInPattern = [regex]::new(
-    '\x00(?<name>' + (($wiredIn.Keys | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')(?=[\x00:])',
+    '\x00(?<name>' + (($wiredIn | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')(?=[\x00:])',
     'Compiled, CultureInvariant')
 
 $binaries = @{}
@@ -464,55 +400,26 @@ foreach ($platform in $platforms.Keys) {
 }
 foreach ($name in 'pandoc-lua-engine', 'pandoc-server') { $pandocFacts["$name-version"] = $pandocUnits[$name] }
 
-# --- GHC: the wired-in libraries and the runtime system, from the GHC source at the release tag ---
+# --- GHC: the runtime system and the wired-in libraries, of the GHC that the binary states ---
 
-$ghcComponents = @{}
 foreach ($platform in $platforms.Keys) {
     $info = $platforms[$platform]
     $ghc = $info.Ghc
-    # ghc-internal.cabal.in takes its version from @ProjectVersionForLib@, which m4/fp_setup_project_version.m4 of GHC
-    # defines for a one-digit patch level only (a two-digit one sets ProjectVersionInt instead), so another version
-    # fails here rather than guessing; the Windows bindist check below confirms the versions derived here.
-    if ($ghc -notmatch '^(?<major>\d+)\.(?<minor>\d{1,2})\.(?<patch>\d)$') {
-        throw "GHC '$ghc' is not major.minor.patch with a one-digit patch level, for which GHC defines the ghc-internal version"
-    }
-    $forLib = '{0}.{1:D2}0{2}' -f $Matches.major, [int]$Matches.minor, $Matches.patch
+    if ($ghc -notmatch '^\d+(\.\d+)+$') { throw "Unexpected GHC version '$ghc'" }
 
-    # ghc-boot-th has the version of GHC: the second source of the GHC version, so it is required
+    # ghc-boot-th has the version of GHC: the binary's own statement of the GHC that the probe reports
     $bootTh = @($info.Packages.Values | Where-Object { $_.Name -eq 'ghc-boot-th' })
     if ($bootTh.Count -ne 1 -or $bootTh[0].Version -ne $ghc) {
         throw "The $platform binary runs on the runtime of GHC $ghc, but has ghc-boot-th " +
         "$(($bootTh | ForEach-Object { $_.Version }) -join ', ')"
     }
-
-    $tag = "ghc-$ghc-release"
-    $files = [ordered]@{}
-    foreach ($name in $info.WiredIn) { $files[$name] = $wiredIn[$name] }
-    $files['rts'] = 'rts/rts.cabal'
-    foreach ($name in $files.Keys) {
-        $key = "$name|ghc-$ghc"
-        if ($ghcComponents.ContainsKey($key)) { $info.Packages[$key] = $ghcComponents[$key]; continue }
-        $base = "https://raw.githubusercontent.com/ghc/ghc/$tag/$($files[$name])"
-        $cabal = Get-Text $base -AllowMissing
-        if (-not $cabal) { $cabal = Get-Text "$base.in" }
-        $cabal = $cabal.Replace('@ProjectVersionMunged@', $ghc).Replace('@ProjectVersionForLib@', $forLib)
-        $fields = ConvertFrom-Cabal $cabal
-        foreach ($field in 'name', 'version', 'license') {
-            if (-not $fields[$field] -or $fields[$field] -match '@') { throw "$tag/$($files[$name]) has no usable $field" }
-        }
-        if ($fields['name'] -ne $name) { throw "$tag/$($files[$name]) names the package $($fields['name'])" }
-        $package = @{ Name = $name; Version = $fields['version']; Fields = $fields; Ghc = $ghc; Tag = $tag }
-        $ghcComponents[$key] = $package
-        $info.Packages[$key] = $package
-    }
 }
-
 # --- Hackage: the .cabal file of each package at its version ---
 
 $hackage = @{}
 foreach ($platform in $platforms.Keys) {
     foreach ($package in $platforms[$platform].Packages.Values) {
-        if (-not $package.ContainsKey('Fields')) { $hackage["$($package.Name)-$($package.Version)"] = $package.Name }
+        $hackage["$($package.Name)-$($package.Version)"] = $package.Name
     }
 }
 Write-Host "Reading $($hackage.Count) .cabal files from Hackage"
@@ -529,7 +436,6 @@ $cabalByKey = @{}
 foreach ($file in $cabalFiles) { $cabalByKey[$file.Key] = $file.Text }
 foreach ($platform in $platforms.Keys) {
     foreach ($package in $platforms[$platform].Packages.Values) {
-        if ($package.ContainsKey('Fields')) { continue }
         $key = "$($package.Name)-$($package.Version)"
         if (-not $cabalByKey.ContainsKey($key)) { throw "No .cabal file was read for $key" }
         $package.Fields = ConvertFrom-Cabal $cabalByKey[$key]
@@ -582,127 +488,6 @@ foreach ($platform in $platforms.Keys) {
     }
 }
 
-# --- The C libraries that come with GHC: libffi, the GMP and the MinGW-w64 runtime of Windows ---
-
-New-Item -ItemType Directory -Force -Path $WorkFolder | Out-Null
-$cVersions = @{ windows = @{}; linux = @{} }
-$ghcSources = @{}
-foreach ($platform in $platforms.Keys) {
-    $ghc = $platforms[$platform].Ghc
-    $ghcUri = "https://downloads.haskell.org/~ghc/$ghc"
-    if (-not $ghcSources.ContainsKey($ghc)) {
-        # The source archive: the libffi and the GMP that GHC builds in tree, and the pin of its Windows toolchain
-        Write-Host "Reading the source archive of GHC $ghc"
-        $sums = Get-Text "$ghcUri/SHA256SUMS"
-        $source = Join-Path $WorkFolder "ghc-$ghc-src.tar.xz"
-        Get-VerifiedFile $ghcUri $sums "ghc-$ghc-src.tar.xz" $source
-        $list = Invoke-Tar @('-tJf', $source)
-        $libffiTarball = Get-Single $list '^(?<value>[^/]+/libffi-tarballs/libffi-[^/]+\.tar\.gz)$' 'libffi tarball in the GHC source'
-        $gmpVersion = Get-Single $list '/gmp-tarballs/gmp-(?<value>\d+(\.\d+)+)-nodoc\.tar\.xz$' 'GMP tarball in the GHC source'
-        $win32Tarballs = Get-Single $list '^(?<value>[^/]+/mk/get-win32-tarballs\.py)$' 'mk/get-win32-tarballs.py'
-        $sourceFolder = Join-Path $WorkFolder "ghc-$ghc-src"
-        New-Item -ItemType Directory -Force -Path $sourceFolder | Out-Null
-        Invoke-Tar @('-xJf', $source, '-C', $sourceFolder, $libffiTarball, $win32Tarballs) | Out-Null
-        $libffiList = Invoke-Tar @('-tzf', (Join-Path $sourceFolder $libffiTarball))
-        $libffiVersion = Get-Single $libffiList '^libffi-(?<value>\d+(\.\d+)+)/src/tramp\.c$' 'src/tramp.c in the libffi tarball of GHC'
-        $tramp = (Invoke-Tar @('-xzOf', (Join-Path $sourceFolder $libffiTarball), "libffi-$libffiVersion/src/tramp.c")) -join "`n"
-        $trampFormat = Get-Single @($tramp) '"(?<value>%lx-%lx[^"]*)"' 'format of /proc maps in tramp.c'
-        $toolchain = Get-Single (Get-Content -LiteralPath (Join-Path $sourceFolder $win32Tarballs)) "^TARBALL_VERSION\s*=\s*'(?<value>[^']+)'" 'TARBALL_VERSION'
-        $ghcSources[$ghc] = @{ Sums = $sums; Libffi = $libffiVersion; Gmp = $gmpVersion; Tramp = $trampFormat; Toolchain = $toolchain }
-    }
-    $source = $ghcSources[$ghc]
-
-    if ($platform -eq 'linux') {
-        # The RTS of the Linux build links the libffi of the GHC source (Alpine's has another tramp.c)
-        if (-not $binaries[$platform].Contains("`0$($source.Tramp)`0")) {
-            throw "The linux binary does not carry the tramp.c of libffi $($source.Libffi) of GHC $ghc ('$($source.Tramp)')"
-        }
-        $cVersions[$platform]['libffi'] = @{
-            Version     = $source.Libffi
-            Description = "The Linux binary carries the tramp.c of the libffi in the source of GHC $ghc (libffi-tarballs), not that of Alpine."
-        }
-        continue
-    }
-
-    # The Windows bindist of GHC, which the Windows build of Pandoc installs with ghcup
-    Write-Host "Reading the Windows bindist of GHC $ghc"
-    $bindistName = "ghc-$ghc-x86_64-unknown-mingw32.tar.xz"
-    $bindist = Join-Path $WorkFolder $bindistName
-    Get-VerifiedFile $ghcUri $source.Sums $bindistName $bindist
-    $bindistFolder = Join-Path $WorkFolder "ghc-$ghc-windows"
-    New-Item -ItemType Directory -Force -Path $bindistFolder | Out-Null
-    Invoke-Tar @('-xJf', $bindist, '-C', $bindistFolder, '--wildcards', '*/lib/package.conf.d/*.conf',
-        '*/rts-*/include/ffi.h', '*/ghc-bignum-*/include/ghc-gmp.h', '*/mingw/x86_64-w64-mingw32/lib/libmingwex.a') | Out-Null
-    $confs = @(Get-ChildItem -Path $bindistFolder -Recurse -Filter '*.conf' | ForEach-Object BaseName)
-
-    # pandoc.exe was linked with this bindist: its GHC library units are the bindist's
-    $bootUnits = @(foreach ($key in $platforms[$platform].Units.Keys) {
-            foreach ($id in $platforms[$platform].Units[$key]) {
-                if ($id -match '^[0-9a-f]{4}$') { "$($key.Replace('|', '-'))-$id" }
-            }
-        })
-    $missing = @($bootUnits | Where-Object { $_ -notin $confs })
-    if ($bootUnits.Count -eq 0 -or $missing.Count -gt 0) {
-        throw "The windows binary has GHC library units that the GHC $ghc bindist does not have: $($missing -join ', ')"
-    }
-
-    # The versions of the wired-in libraries, derived from the GHC source at its tag, are those of the bindist
-    foreach ($package in @($platforms[$platform].Packages.Values | Where-Object { $_.ContainsKey('Tag') -and $_.Name -ne 'rts' })) {
-        if (-not @($confs | Where-Object { $_ -match "^$([regex]::Escape($package.Name))-$([regex]::Escape($package.Version))-[0-9a-f]{4}$" })) {
-            throw "The GHC $ghc bindist has no $($package.Name) $($package.Version), which its source tag gives"
-        }
-    }
-
-    # libffi: the RTS links the bundled libffi (Cffi), whose ffi.h names its version
-    $rtsConf = Get-Content -Raw -LiteralPath (Get-ChildItem -Path $bindistFolder -Recurse -Filter 'rts-*.conf' | Select-Object -First 1).FullName
-    if ($rtsConf -notmatch '(?m)^hs-libraries:.*\bCffi\b') { throw "The rts of the GHC $ghc bindist does not link the bundled libffi" }
-    $ffiHeader = Get-Content -LiteralPath (Get-ChildItem -Path $bindistFolder -Recurse -Filter 'ffi.h' | Select-Object -First 1).FullName
-    $libffi = Get-Single $ffiHeader '^\s*libffi (?<value>\d+(\.\d+)+)\s*$' 'libffi version in the ffi.h of the rts'
-    if ($libffi -ne $source.Libffi) { throw "The GHC $ghc bindist has libffi $libffi, its source $($source.Libffi)" }
-    $cVersions[$platform]['libffi'] = @{
-        Version     = $libffi
-        Description = "The runtime system of GHC $ghc links the libffi of its source (libffi-tarballs), as its Windows bindist shows (Cffi, ffi.h)."
-    }
-
-    # GMP: built in tree on Windows; ghc-gmp.h is its gmp.h
-    $gmpHeader = Get-Content -LiteralPath (Get-ChildItem -Path $bindistFolder -Recurse -Filter 'ghc-gmp.h' | Select-Object -First 1).FullName
-    $gmp = ('MAJOR', 'MINOR', 'PATCHLEVEL' | ForEach-Object {
-            $name = if ($_ -eq 'MAJOR') { '__GNU_MP_VERSION' } else { "__GNU_MP_VERSION_$_" }
-            Get-Single $gmpHeader "^#define $name\s+(?<value>\d+)\s*$" $name
-        }) -join '.'
-    if ($gmp -ne $source.Gmp) { throw "The GHC $ghc bindist has GMP $gmp, its source $($source.Gmp)" }
-    $cVersions[$platform]['gmp'] = @{
-        Version     = $gmp
-        Description = "The GMP that GHC $ghc builds in tree on Windows (gmp-tarballs of its source), with ghc-gmp.h of its bindist."
-    }
-
-    # The MinGW-w64 runtime: the crt package of the toolchain that the GHC source pins
-    $toolchainUri = "https://downloads.haskell.org/ghc/mingw/$($source.Toolchain)/x86_64"
-    $manifest = @((Get-Text "$toolchainUri/MANIFEST") -split "`r?`n")
-    $crtPackage = Get-Single $manifest '^(?<value>mingw-w64-clang-x86_64-crt(-git)?-.+-any\.pkg\.tar\.zst)$' "crt package of the toolchain $($source.Toolchain)"
-    $crtVersion = [regex]::Match($crtPackage, '^mingw-w64-clang-x86_64-crt(-git)?-(?<version>.+)-\d+-any\.pkg\.tar\.zst$').Groups['version'].Value
-    $crtPath = Join-Path $WorkFolder $crtPackage
-    Get-VerifiedFile $toolchainUri (Get-Text "$toolchainUri/SHA256SUMS") $crtPackage $crtPath
-    $crtMember = Get-Single (Invoke-Tar @('--zstd', '-tf', $crtPath)) '^(?<value>.*/libmingwex\.a)$' 'libmingwex.a in the crt package'
-    $crtFolder = Join-Path $WorkFolder 'crt'
-    New-Item -ItemType Directory -Force -Path $crtFolder | Out-Null
-    Invoke-Tar @('--zstd', '-xf', $crtPath, '-C', $crtFolder, $crtMember) | Out-Null
-    $bindistMingwex = (Get-ChildItem -Path $bindistFolder -Recurse -Filter 'libmingwex.a' | Select-Object -First 1).FullName
-    if ((Get-FileHash -LiteralPath (Join-Path $crtFolder $crtMember)).Hash -ne (Get-FileHash -LiteralPath $bindistMingwex).Hash) {
-        throw "The libmingwex.a of the GHC $ghc bindist is not the one of $crtPackage"
-    }
-    $clangPattern = 'clang version \d+(\.\d+)+'
-    $crtClang = @([regex]::Matches((Read-Binary $bindistMingwex), $clangPattern) | ForEach-Object Value | Sort-Object -Unique)
-    $binaryClang = @([regex]::Matches($binaries[$platform], $clangPattern) | ForEach-Object Value | Sort-Object -Unique)
-    if ($binaryClang.Count -eq 0 -or @($binaryClang | Where-Object { $_ -notin $crtClang }).Count -gt 0) {
-        throw "pandoc.exe names $($binaryClang -join ', '), the crt of GHC $ghc $($crtClang -join ', ')"
-    }
-    $cVersions[$platform]['mingw-w64-runtime'] = @{
-        Version     = $crtVersion
-        Description = "The package $($crtPackage -replace '-any\.pkg\.tar\.zst$', '') of the Windows toolchain $($source.Toolchain) of GHC $ghc; its libmingwex.a is the bindist's, and pandoc.exe names its compiler ($($binaryClang -join ', '))."
-    }
-}
-
 # --- The decoration ---
 
 $components = [System.Collections.Generic.List[object]]::new()
@@ -742,7 +527,7 @@ foreach ($platform in $platforms.Keys) {
             name                = $name
             version             = $version
             kind                = 'library'
-            supplier            = Get-Supplier $name $fields $(if ($name -eq 'rts') { 'https://www.haskell.org/ghc/' } else { "https://hackage.haskell.org/package/$name" })
+            supplier            = Get-Supplier $name $fields "https://hackage.haskell.org/package/$name"
             license             = $license
             'concluded-license' = $concluded
         }
@@ -757,21 +542,33 @@ foreach ($platform in $platforms.Keys) {
         } else {
             $component.homepage = "https://hackage.haskell.org/package/$name"
         }
-        if ($name -eq 'rts') {
-            $component.download = "https://downloads.haskell.org/ghc/$($package.Ghc)/ghc-$($package.Ghc)-src.tar.xz"
-            $component.source = 'https://gitlab.haskell.org/ghc/ghc'
-            $component.homepage = 'https://www.haskell.org/ghc/'
-            $component.purl = "pkg:github/ghc/ghc@$($package.Tag)#rts"
-            $component.description = "The runtime system of GHC $($package.Ghc)."
-        } else {
-            $component.download = "https://hackage.haskell.org/package/$name-$version/$name-$version.tar.gz"
-            if ($fields['x-repository'] -match '^(https?|git)://[^\s/?#:@][^\s]*$') { $component.source = $fields['x-repository'] }
-            $component.purl = "pkg:hackage/$name@$version"
-        }
+        $component.download = "https://hackage.haskell.org/package/$name-$version/$name-$version.tar.gz"
+        if ($fields['x-repository'] -match '^(https?|git)://[^\s/?#:@][^\s]*$') { $component.source = $fields['x-repository'] }
+        $component.purl = "pkg:hackage/$name@$version"
         $component.linkage = 'static'
         $component.'dependencies-complete' = $false
         Add-Component $platform $component
     }
+
+    # The runtime system and the wired-in libraries: the binary names them without versions, so they are one
+    # component with the version of the GHC that the binary states
+    $ghc = $platforms[$platform].Ghc
+    $parts = @($platforms.Keys | Where-Object { $platforms[$_].Ghc -eq $ghc } | ForEach-Object { $platforms[$_].WiredIn } | Sort-Object -Unique)
+    Add-Component $platform ([ordered]@{
+            id                      = "ghc-runtime--$($ghc.Replace('.', '-'))"
+            name                    = 'GHC runtime system and wired-in libraries'
+            version                 = $ghc
+            kind                    = 'library'
+            supplier                = [ordered]@{ organization = 'The GHC Team'; url = 'https://www.haskell.org/ghc/' }
+            license                 = 'BSD-3-Clause'
+            'concluded-license'     = 'BSD-3-Clause'
+            description             = "The runtime system (rts) and the wired-in libraries $($parts -join ', ') of GHC $ghc. The binary names these libraries without their versions; the version is the one of GHC, which its runtime system reports (+RTS --info) and its ghc-boot-th unit states."
+            homepage                = 'https://www.haskell.org/ghc/'
+            source                  = 'https://gitlab.haskell.org/ghc/ghc'
+            purl                    = "pkg:generic/ghc@$ghc"
+            linkage                 = 'static'
+            'dependencies-complete' = $false
+        })
 
     # The CSL locales of citeproc
     $citeproc = $platforms[$platform].Citeproc
@@ -833,35 +630,26 @@ foreach ($platform in $platforms.Keys) {
             'dependencies-complete' = $true
         })
 
-    # The C libraries, with the version that what built them gives, or none
+    # The C libraries, whose versions the binaries do not state
     foreach ($library in ($cLibraries | Where-Object { $_.Evidence.ContainsKey($platform) })) {
-        $known = $cVersions[$platform][$library.Id]
-        $id = if ($known) { "$($library.Id)--$($known.Version.Replace('.', '-'))" } else { $library.Id }
+        $id = $library.Id
         $component = [ordered]@{ id = $id; name = $library.Name }
-        if ($known) { $component.version = $known.Version }
         $component.kind = 'library'
         $component.supplier = $library.Supplier
         $component.license = $library.License
         $component.'concluded-license' = $library.License
         if ($library.ContainsKey('LicenseText')) { $component.'license-text' = $library.LicenseText }
         if ($library.ContainsKey('Copyright')) { $component.copyright = $library.Copyright }
-        $component.description = if ($known) {
-            $sources = @($platforms.Keys | ForEach-Object { $cVersions[$_][$library.Id] } |
-                    Where-Object { $_ -and $_.Version -eq $known.Version } | ForEach-Object Description | Select-Object -Unique)
-            (@($library.Description) + $sources) -join ' '
-        } else {
-            "$($library.Description) The $((Get-Culture).TextInfo.ToTitleCase($platform)) binary records no version of it, and its build environment is not pinned."
-        }
+        $component.description = "$($library.Description) The upstream binaries do not state its version."
         $component.homepage = $library.Homepage
-        $component.purl = if ($known) { "$($library.Purl)@$($known.Version)" } else { $library.Purl }
-        if ($known -and $library.ContainsKey('Cpe')) { $component.cpe = $library.Cpe -f $known.Version }
+        $component.purl = $library.Purl
         $component.linkage = 'static'
         $component.'dependencies-complete' = $true
-        if (-not $known -and -not $componentIds.ContainsKey($id)) {
+        if (-not $componentIds.ContainsKey($id)) {
             $waivers.Add([ordered]@{
                     rule      = 'SBM7003'
                     component = $id
-                    reason    = "The $((Get-Culture).TextInfo.ToTitleCase($platform)) binary of Pandoc links $($library.Name) statically but records no version of it, and the Alpine image of its build is not pinned."
+                    reason    = "The upstream Pandoc binaries link $($library.Name) statically but do not state its version."
                 })
         }
         Add-Component $platform $component
@@ -886,7 +674,6 @@ foreach ($platform in $platforms.Keys) {
     $pandocFacts["lua-version-$suffix"] = $platforms[$platform].Lua
     $pandocFacts["zlib-version-$suffix"] = $platforms[$platform].Zlib
     $pandocFacts["haskell-packages-$suffix"] = [string]$platforms[$platform].Packages.Count
-    foreach ($library in $cVersions[$platform].Keys) { $pandocFacts["$library-version-$suffix"] = $cVersions[$platform][$library].Version }
 }
 $pandocFacts | ConvertTo-Json | Set-Content -LiteralPath $Facts -Encoding utf8NoBOM
 $pandocFacts | Format-Table -AutoSize | Out-String | Write-Host

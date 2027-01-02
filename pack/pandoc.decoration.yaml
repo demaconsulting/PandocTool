@@ -71,7 +71,7 @@ components:
       "https://github.com/jgm/pandoc/releases/download/${pandoc-version}/pandoc-${pandoc-version}-linux-amd64.tar.gz"
     purl: pkg:github/jgm/pandoc@${pandoc-version}?arch=x86_64&os=linux
     description: >-
-      A statically linked executable, built with GHC ${ghc-version-linux} on Alpine Linux. The compiler runtime of its
+      A statically linked executable, built with GHC ${ghc-version-linux}. The compiler runtime of its
       toolchain is not listed.
     dependencies-complete: false
     files: ["linux-x64/pandoc"]
